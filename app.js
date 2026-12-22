@@ -22,6 +22,7 @@ import {
 } from './cross-reference-panel.js';
 import { initOffline } from './offline.js';
 import { readingPlanCard, initReadingPlans } from './reading-plan-view.js';
+import { createQueryEmbedder, readMeaningConfig } from './meaning-search.js';
 import {
   showAnnotation, renderBookmarks, loadAnnotations, initAnnotations,
 } from './annotations.js';
@@ -187,6 +188,11 @@ const viewModeButtons = document.querySelectorAll('[data-view-mode]');
 const interlinearEnglish = document.querySelector('#interlinear-english');
 const interlinearStatus = document.querySelector('#interlinear-status');
 const alignmentRelease = document.documentElement.dataset.nas95Alignment;
+// Meaning search is on only when the server has a verse-vector index that matches its text.
+const meaningConfig = readMeaningConfig(document.documentElement.dataset.meaningSearch);
+const queryEmbedder = meaningConfig ? createQueryEmbedder(meaningConfig) : null;
+const similarPassagesBtn = document.querySelector('#similar-passages');
+const relatedLimit = 10;
 const editReferences = document.querySelector('#edit-references');
 const sermonMode = document.querySelector('#sermon-mode');
 const clearPassages = document.querySelector('#clear-passages');
@@ -311,6 +317,9 @@ function setEntryMode(mode) {
     : 'Use double quotes for a phrase.';
   editReferences.textContent = searching ? 'Edit search' : 'Edit';
   syncMiniBar();
+  // The query model loads quietly once the reader turns to text search, unless they asked the
+  // browser to save data, in which case it loads with the first search.
+  if (mode === 'search' && !navigator.connection?.saveData) queryEmbedder?.preload();
 }
 
 function applyPreferences() {
@@ -603,7 +612,9 @@ function setControls() {
   backToCrossReferences.disabled = busy;
   searchPrevious.disabled = busy || !activeSearch || activeSearch.page === 1;
   searchNext.disabled = busy || !activeSearch || activeSearch.page * activeSearch.pageSize >= activeSearch.total;
-  for (const button of results.querySelectorAll('button[data-search-match], button[data-expand-kind]')) button.disabled = busy;
+  for (const button of results.querySelectorAll('button[data-search-match], button[data-related-match], button[data-expand-kind]')) {
+    button.disabled = busy;
+  }
   openPickerBtn.disabled = busy;
   pickerRangeModeBtn.disabled = busy;
   pickerWholeChapterBtn.disabled = busy;
@@ -1343,6 +1354,10 @@ function applyUrl() {
     closePastSearches();
     if (params.has('occurrences')) {
       showOccurrences(params.get('occurrences'), page);
+    } else if (params.has('similar') && queryEmbedder && /^\d{1,2}:\d{1,3}:\d{1,3}$/.test(params.get('similar'))) {
+      const [bookId, chapter, verse] = params.get('similar').split(':').map(Number);
+      if (books[bookId - 1]) showSimilarPassages(params.get('similar'), verseLabel(bookId, chapter, verse));
+      else showStart();
     } else if (params.has('ref')) {
       setEntryMode('reference');
       input.value = params.get('ref');
@@ -1393,24 +1408,7 @@ function focusReader(target = passagesHeading) {
 
 initCrossReferencePanel();
 
-function renderSearchResults() {
-  const { edition, mode, book, page, pageSize, total, matches, selected } = activeSearch;
-  passagesHeading.textContent = 'Search results';
-  backToSearch.hidden = true;
-  searchPages.hidden = total <= pageSize;
-  results.replaceChildren();
-
-  const searchLabel = mode === 'cross' ? 'Cross-language' : edition;
-  const scope = book ? searchLabel + ' · ' + books[Number(book) - 1][1] : searchLabel;
-  const pageCount = Math.ceil(total / pageSize);
-  status.textContent = (total === 0 ? 'No matching verses' : total.toLocaleString() +
-    (total === 1 ? ' matching verse' : ' matching verses')) + ' · ' + scope +
-    (pageCount > 1 ? ' · Page ' + page + ' of ' + pageCount : '');
-  if (!matches.length) {
-    focusReader();
-    return;
-  }
-
+function renderMatchList(matches, { matchAttribute, edition, mode }) {
   const list = element('ul', undefined, 'search-matches');
   matches.forEach((match, index) => {
     const { bookId, chapter, verse, text, highlights, original, lxx, editions } = match;
@@ -1418,7 +1416,7 @@ function renderSearchResults() {
     item.dataset.interlinearRef = [bookId, chapter, verse].join(':');
     const reference = element('button', books[bookId - 1][1] + ' ' + chapter + ':' + verse);
     reference.type = 'button';
-    reference.dataset.searchMatch = index;
+    reference.setAttribute(matchAttribute, index);
     const verseText = element('p', undefined, 'english');
     if (text) appendHighlightedText(verseText, text, highlights ?? editions?.NAS95?.ranges ?? []);
     else verseText.append(element('span', 'Not in the ' + (mode === 'cross' ? 'NASB' : edition) + ' text.', 'missing'));
@@ -1428,8 +1426,126 @@ function renderSearchResults() {
     showAnnotation(item);
     list.append(item);
   });
-  results.append(list);
-  focusReader(list.children[selected]?.firstElementChild);
+  return list;
+}
+
+function renderSearchResults() {
+  const { edition, mode, book, page, pageSize, total, matches, selected, label } = activeSearch;
+  const similar = mode === 'similar';
+  passagesHeading.textContent = similar ? 'Similar passages' : 'Search results';
+  backToSearch.hidden = true;
+  searchPages.hidden = similar || total <= pageSize;
+  results.replaceChildren();
+
+  if (similar) {
+    status.textContent = total === 0 ? 'No passages found similar to ' + label
+      : plural(total, 'passage') + ' similar in meaning to ' + label;
+  } else {
+    const searchLabel = mode === 'cross' ? 'Cross-language' : edition;
+    const scope = book ? searchLabel + ' · ' + books[Number(book) - 1][1] : searchLabel;
+    const pageCount = Math.ceil(total / pageSize);
+    status.textContent = (total === 0 ? 'No matching verses' : total.toLocaleString() +
+      (total === 1 ? ' matching verse' : ' matching verses')) + ' · ' + scope +
+      (pageCount > 1 ? ' · Page ' + page + ' of ' + pageCount : '');
+  }
+  const list = matches.length ? renderMatchList(matches, { matchAttribute: 'data-search-match', edition, mode }) : null;
+  if (list) results.append(list);
+  // Exact keyword results stay on top. Verses related in meaning follow on the first page.
+  const related = queryEmbedder && mode === 'search' && page === 1 ? renderRelatedSection(activeSearch) : null;
+  if (related) results.append(related);
+  if (selected?.related !== undefined) {
+    focusReader(related?.querySelectorAll('.search-match')[selected.related]?.firstElementChild);
+  } else {
+    focusReader(list?.children[selected]?.firstElementChild);
+  }
+}
+
+function renderRelatedSection(search) {
+  const section = element('section', undefined, 'meaning-results');
+  const heading = element('h3', 'Related in meaning');
+  heading.id = 'meaning-results-heading';
+  section.setAttribute('aria-labelledby', heading.id);
+  const note = element('p', undefined, 'muted meaning-status');
+  note.setAttribute('role', 'status');
+  section.append(heading, note);
+  const show = (matches) => {
+    note.textContent = matches.length ? '' : 'No other verses stood out.';
+    note.hidden = matches.length > 0;
+    if (matches.length) {
+      section.append(renderMatchList(matches, { matchAttribute: 'data-related-match', edition: search.edition, mode: 'search' }));
+    }
+  };
+  if (search.related) {
+    show(search.related);
+  } else {
+    // Keyword results are already on screen. This waits for the model if it is still loading.
+    note.textContent = queryEmbedder.loaded ? 'Finding verses related in meaning…'
+      : 'Finding verses related in meaning. The first time on a device, this downloads a small model (about 23 MB).';
+    loadRelated(search).then((error) => {
+      if (activeSearch !== search || !section.isConnected) return;
+      if (error) note.textContent = error;
+      else show(search.related);
+    });
+  }
+  return section;
+}
+
+// Resolves with an error message, or with nothing once `search.related` holds the matches.
+async function loadRelated(search) {
+  try {
+    const vector = await queryEmbedder.embed(search.query);
+    if (!vector) throw new Error('Empty query vector');
+    const params = new URLSearchParams({ v: vector, limit: relatedLimit, edition: search.edition });
+    if (search.book) params.set('book', search.book);
+    const shown = search.matches.map(({ bookId, chapter, verse }) => [bookId, chapter, verse].join(':'));
+    if (shown.length) params.set('exclude', shown.join(','));
+    const response = await fetch('/api/meaning-search?' + params, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Meaning search failed');
+    search.related = (await response.json()).matches;
+  } catch (error) {
+    return connectionMessage(error, 'Related verses need a connection.') ??
+      'Could not find related verses. The meaning model may still be loading. Search again to try again.';
+  }
+}
+
+async function showSimilarPassages(ref, label) {
+  if (busy || !queryEmbedder) return;
+  const [bookId, chapter, verse] = ref.split(':').map(Number);
+  recordUrl({ similar: ref });
+  revealReader();
+  resetCrossReferenceView();
+  activeSearch = undefined;
+  busy = true;
+  setControls();
+  passagesHeading.textContent = 'Similar passages';
+  backToSearch.hidden = true;
+  searchPages.hidden = true;
+  editReferences.hidden = false;
+  results.replaceChildren();
+  results.setAttribute('aria-busy', 'true');
+  status.textContent = 'Finding passages similar to ' + label + '…';
+  focusReader();
+  try {
+    const params = new URLSearchParams({ limit: 20, edition: primaryTranslation() });
+    const response = await fetch('/api/similar/' + [bookId, chapter, verse].join('/') + '?' + params,
+      { signal: AbortSignal.timeout(12000) });
+    if (response.status === 404) {
+      status.textContent = label + ' has no meaning data, so similar passages aren’t available for it.';
+      return;
+    }
+    if (!response.ok) throw new Error('Similar passages failed');
+    const data = await response.json();
+    activeSearch = { ...data, mode: 'similar', label, query: '', book: '', page: 1, pageSize: data.matches.length,
+      total: data.matches.length };
+    renderSearchResults();
+  } catch (error) {
+    status.textContent = connectionMessage(error, 'Similar passages need a connection.') ??
+      'Could not find similar passages. Try again.';
+  } finally {
+    results.removeAttribute('aria-busy');
+    busy = false;
+    setControls();
+  }
 }
 
 async function runSearch({ query, book, page = 1, mode = 'search', edition = primaryTranslation() }, paging = false) {
@@ -1489,8 +1605,9 @@ async function runSearch({ query, book, page = 1, mode = 'search', edition = pri
 }
 
 async function openSearchMatch(button) {
-  const index = Number(button.dataset.searchMatch);
-  const match = activeSearch?.matches[index];
+  const related = button.hasAttribute('data-related-match');
+  const index = Number(related ? button.dataset.relatedMatch : button.dataset.searchMatch);
+  const match = related ? activeSearch?.related?.[index] : activeSearch?.matches[index];
   if (busy || !match) return;
   busy = true;
   setControls();
@@ -1500,7 +1617,7 @@ async function openSearchMatch(button) {
   try {
     const passage = await loadContextChapter({ bookId, chapter, startVerse: verse, endVerse: verse },
       { ...match, edition: activeSearch.edition });
-    activeSearch.selected = index;
+    activeSearch.selected = related ? { related: index } : index;
     backToSearch.hidden = false;
     showContextChapter(passage, verseLabel(bookId, chapter, verse));
   } catch {
@@ -1701,7 +1818,13 @@ results.addEventListener('click', (event) => {
     }
     return;
   }
-  if (button.hasAttribute('data-search-match')) openSearchMatch(button);
+  if (button.matches('[data-search-match], [data-related-match]')) openSearchMatch(button);
+});
+// Similar passages compare stored verse vectors on the server, so no model loads for them.
+similarPassagesBtn.hidden = !queryEmbedder;
+similarPassagesBtn.addEventListener('click', () => {
+  const { ref, label } = similarPassagesBtn.closest('[popover]').dataset;
+  if (ref) showSimilarPassages(ref, label);
 });
 // Copying works while other passages load.
 results.addEventListener('click', (event) => {
@@ -1737,10 +1860,12 @@ clearPassages.addEventListener('click', () => {
 backToSearch.addEventListener('click', () => {
   if (!activeSearch || busy) return;
   resetCrossReferenceView();
-  setEntryMode(activeSearch.mode);
-  input.value = activeSearch.query;
-  searchBook.value = activeSearch.book;
-  syncClearReferences();
+  if (activeSearch.mode !== 'similar') {
+    setEntryMode(activeSearch.mode);
+    input.value = activeSearch.query;
+    searchBook.value = activeSearch.book;
+    syncClearReferences();
+  }
   renderSearchResults();
   setControls();
 });
