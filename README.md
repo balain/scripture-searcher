@@ -13,6 +13,7 @@ It runs as a web app (installable as a PWA, with offline reading) served by a si
 - **Text search.** Whole-word and phrase search in the primary translation, filterable by book.
 - **Cross-language search.** Combine Hebrew, Greek and English clauses, such as `LXX:@G2316 AND NAS95:God`.
 - **Cross-references.** A per-verse list and chart built from the OpenBible.info dataset.
+- **Meaning search (optional).** Verses related in meaning under Text search results, and **Similar passages** for any verse, from verse vectors built offline. See [Meaning search](docs/meaning-search.md).
 - **Reading aids.** Highlights, bookmarks, verse notes, reading plans, history, a passage picker, themes and font settings.
 - **Sermon mode and Session Notes.** Stack passages as a sermon goes on, and capture session notes that sync across devices.
 - **Offline reading.** A service worker and IndexedDB cache reopen saved passages without the server.
@@ -45,12 +46,37 @@ All settings are environment variables.
 | `PORT` | `3000` | Listening port |
 | `BIBLE_DB_PATH` | `data/bcv.db` | Read-only Bible database |
 | `CROSS_SEARCH_DB_PATH` | `<BIBLE_DB_PATH>.cross-search` | Cross-language search index, built by `build-cross-index.js` |
+| `MEANING_INDEX_PATH` | `<BIBLE_DB_PATH>.meaning` | Optional meaning-search index, built by `build-meaning-index.js` |
 | `NAS95_ALIGNMENT_PATH` | unset | Optional reviewed NAS95 interlinear alignments |
 | `SESSION_NOTES_KEY` | unset | Enables Session Notes and annotation sync. Use at least 32 characters, for example `openssl rand -hex 24`. |
 | `SESSION_NOTES_DB_PATH` | `data/session-notes.sqlite` | Writable Session Notes database |
 | `TRUST_PROXY` | unset | Set to `1` behind a reverse proxy that appends the client address to `X-Forwarded-For` |
 
 Nothing may write the Bible database while the server runs. To replace it, stop the server, swap the file, rebuild the cross-language index and restart. Restart the server after changing app files too, because it loads static assets at startup.
+
+## Building the meaning-search index
+
+Meaning search is optional. It needs one file of verse vectors, built once on your own computer (not the small VPS) and copied next to the database. The full guide, with options and how to rebuild, is in [Meaning search](docs/meaning-search.md#building-the-meaning-index).
+
+1. **Set up once.** Install Node.js 22.13 or later, clone this repository, and put a copy of the server's Bible database at `data/bcv.db`. Then install the model runtime, which takes about 750 MB and isn't added to `package.json`:
+
+   ```sh
+   npm install --no-save @huggingface/transformers@4.3.2
+   ```
+
+2. **Build.** Run:
+
+   ```sh
+   node build-meaning-index.js
+   ```
+
+   The first run downloads the all-MiniLM-L6-v2 model (about 90 MB). The builder shows its progress and time left, and writes `data/bcv.db.meaning`, about 12 MB. Pass other paths as the first and second arguments, or set `BIBLE_DB_PATH` and `MEANING_INDEX_PATH`.
+
+3. **Install.** Copy `bcv.db.meaning` next to `bcv.db` on the server and restart it.
+
+4. **Check.** The server log has no `Meaning search unavailable` line, `curl -s 'http://127.0.0.1:3000/api/similar/43/3/16?limit=3'` returns three matches, and the verse menu (☆) shows **Similar passages**.
+
+5. **Rebuild** after replacing the database if the server logs that the index no longer matches the NASB text. Until then meaning search stays off and everything else works.
 
 ## Operations
 
@@ -77,6 +103,7 @@ The tests use Node's built-in test runner and need neither the database nor any 
 | `*.test.js` | Tests, one per module |
 | `server.js` | HTTP server and API |
 | `build-cross-index.js` | Builds the cross-language search index |
+| `build-meaning-index.js` | Builds the optional meaning-search index |
 | `scripts/` | Maintenance scripts |
 | `docs/` | Specifications and design notes |
 | `ios/` | SwiftUI client |
@@ -88,6 +115,7 @@ A per-file breakdown is in [Architecture and data](docs/app-spec.md#architecture
 - [App specification](docs/app-spec.md): behavior, architecture, HTTP API and acceptance checks
 - [Cross-references](docs/cross-references.md)
 - [Cross-language search](docs/cross-language-search-spec.md)
+- [Meaning search](docs/meaning-search.md)
 - [Interlinear](docs/interlinear-spec.md)
 - [Text search plan](docs/text-search-plan.md)
 - [Token corpus format](<docs/Token Corpus Format — Specification.md>)

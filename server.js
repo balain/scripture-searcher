@@ -10,6 +10,7 @@ const { attachCrossIndex, defaultIndexPath } = require('./cross-index');
 const { createCrossSearch, parseCrossRequest, SearchTimeout } = require('./cross-search');
 const { createAlignmentIndex } = require('./nas95-alignments');
 const { createSessionNotes } = require('./session-notes-store');
+const { createMeaningSearch, defaultMeaningPath, loadMeaningIndex } = require('./meaning-index');
 const { matchesTag, precompress, sendBody, weakTag } = require('./http-cache');
 
 const port = process.env.PORT || 3000;
@@ -69,6 +70,14 @@ for (const { book_id: bookId, chapter, last_verse: lastVerse } of verseCountsQue
     bookCounts[chapter - 1] = lastVerse;
   }
 }
+// Meaning search is optional. Without a matching sidecar the page hides it.
+let meaningSearch;
+try {
+  const meaningIndex = loadMeaningIndex(db, process.env.MEANING_INDEX_PATH || defaultMeaningPath(dbPath));
+  if (meaningIndex) meaningSearch = createMeaningSearch(meaningIndex);
+} catch (error) {
+  console.error('Meaning search unavailable:', error.message);
+}
 const { lookUpCrossReferences, summarizeChapter } = createCrossReferenceLookup(db, verseCounts, verseQuery, translationIds);
 const serveSessionNotes = createSessionNotes({
   path: process.env.SESSION_NOTES_DB_PATH || join(__dirname, 'data', 'session-notes.sqlite'),
@@ -95,7 +104,9 @@ const indexHtml = readFileSync(join(__dirname, 'index.html'), 'utf8')
   .replace('data-verse-counts-url="' + verseCountsBasePath + '"', 'data-verse-counts-url="' + verseCountsPath + '"')
   .replace('data-nas95-alignment=""', 'data-nas95-alignment="' + (nas95Alignments?.metadata.releaseId ?? '') + '"')
   .replace('data-translations="[]"', 'data-translations="' + escapeAttribute(JSON.stringify(translations)) + '"')
-  .replace('data-dataset=""', 'data-dataset="' + escapeAttribute(dataTag) + '"');
+  .replace('data-dataset=""', 'data-dataset="' + escapeAttribute(dataTag) + '"')
+  .replace('data-meaning-search=""', 'data-meaning-search="' +
+    (meaningSearch ? escapeAttribute(JSON.stringify({ model: meaningSearch.model, dimensions: meaningSearch.dimensions })) : '') + '"');
 function asset(body, type) {
   return { body, type, etag: weakTag(body), variants: precompress(body) };
 }
@@ -117,6 +128,7 @@ const assets = new Map([
   ['/reading-plans.js', [readFileSync(join(__dirname, 'reading-plans.js')), 'text/javascript']],
   ['/reading-plan-view.js', [readFileSync(join(__dirname, 'reading-plan-view.js')), 'text/javascript']],
   ['/past-searches.js', [readFileSync(join(__dirname, 'past-searches.js')), 'text/javascript']],
+  ['/meaning-search.js', [readFileSync(join(__dirname, 'meaning-search.js')), 'text/javascript']],
   ['/styles.css', [readFileSync(join(__dirname, 'styles.css')), 'text/css']],
   ['/manifest.webmanifest', [readFileSync(join(__dirname, 'manifest.webmanifest')), 'application/manifest+json']],
   ['/icons/icon-180.png', [readFileSync(join(__dirname, 'icons', 'icon-180.png')), 'image/png']],
@@ -134,6 +146,15 @@ const workerBody = Buffer.from(workerTemplate
   .replace("'__VERSION__'", JSON.stringify(workerVersion))
   .replace('__APP_FILES__', JSON.stringify(offlineFiles)));
 assets.set('/sw.js', asset(workerBody, 'text/javascript'));
+
+// Meaning search loads its model library from jsDelivr and the model weights from Hugging Face,
+// so the reader page allows those hosts only when the feature is on. The library runs
+// WebAssembly and imports its runtime from a blob URL.
+const contentSecurityPolicy = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'" + (meaningSearch
+  ? "; script-src 'self' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'" +
+    "; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co" +
+    "; worker-src 'self' blob:"
+  : '');
 
 function sendJson(req, res, status, body, { cacheable = status === 200 } = {}) {
   if (cacheable && matchesTag(req.headers['if-none-match'], dataTag)) {
@@ -271,6 +292,34 @@ http.createServer(async (req, res) => {
     }
     return;
   }
+  const similarPath = path.match(/^\/api\/similar\/(\d{1,2})\/(\d{1,3})\/(\d{1,3})$/);
+  if (path === '/api/meaning-search' || similarPath) {
+    if (!meaningSearch) {
+      sendJson(req, res, 503, { error: 'Meaning search is unavailable. Build the meaning index first.' });
+      return;
+    }
+    try {
+      const params = new URLSearchParams(req.url.slice(path.length));
+      const result = similarPath
+        ? meaningSearch.similarTo(...similarPath.slice(1).map(Number), params)
+        : meaningSearch.byQuery(params);
+      if (req.method === 'GET' && result.status === 200) {
+        const edition = translationIds.includes(params.get('edition')) ? params.get('edition') : 'NASB';
+        for (const match of result.body.matches) {
+          const { bookId, chapter, verse } = match;
+          match.text = verseQuery.get(edition, bookId, chapter, verse, verse)?.text || undefined;
+          Object.assign(match, readOriginals(books.get(bookId), chapter, [verse, verse]).get(verse));
+        }
+        result.body.edition = edition;
+      }
+      // The meaning index can be rebuilt without changing the data validator.
+      sendJson(req, res, result.status, result.body, { cacheable: false });
+    } catch (error) {
+      console.error('Could not run meaning search:', error.message);
+      sendJson(req, res, 500, { error: 'Could not run meaning search. Try again.' });
+    }
+    return;
+  }
   const crossReferencePath = path.match(/^\/api\/cross-references\/(\d{1,2})\/(\d{1,3})(?:\/(\d{1,3}))?$/);
   if (crossReferencePath) {
     try {
@@ -404,7 +453,7 @@ http.createServer(async (req, res) => {
   const headers = {
     'Cache-Control': 'no-cache',
     ETag: etag,
-    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    'Content-Security-Policy': contentSecurityPolicy,
     'Referrer-Policy': 'no-referrer',
   };
   if (matchesTag(req.headers['if-none-match'], etag)) {

@@ -200,6 +200,7 @@ Upgrading from cache version 1 drops legacy Berean Standard Bible passage conten
 | [`styles.css`](../styles.css) | Responsive layout, sticky toolbar, themes, and reading styles |
 | [`server.js`](../server.js) | Static asset delivery and read-only SQLite chapter lookup |
 | [`text-search.js`](../text-search.js) | Text query parsing, edition-specific full-text search, paging, and highlights |
+| [`meaning-index.js`](../meaning-index.js), [`build-meaning-index.js`](../build-meaning-index.js) and [`meaning-search.js`](../meaning-search.js) | Optional meaning search: the verse-vector sidecar, its builder and server search, and the browser's query embedder. See [Meaning search](meaning-search.md). |
 | [`cross-query.js`](../cross-query.js) and [`cross-search.js`](../cross-search.js) | Cross-language parsing, original-language normalization, positional matching, coverage, and result assembly |
 | [`build-cross-index.js`](../build-cross-index.js) and [`cross-index.js`](../cross-index.js) | Build and read the cross-language SQLite sidecar |
 | [`word-details.js`](../word-details.js) | Aligns displayed words with tagged tokens and retrieves definitions and edition-specific usage |
@@ -240,6 +241,7 @@ The app uses the tokens' already-aligned `book_id`, `chapter`, and `verse` field
 | `GET /api/words/{corpus}/{bookId}/{chapter}/{verse}/{offset}` | JSON object for a word in `WLC`, `LXX`, or `GNT`. The offset is the word’s starting UTF-16 position in the original-language line. |
 | `GET /api/words/{corpus}/{bookId}/{chapter}/{verse}/{offset}/occurrences/{targetBookId or all}/{all or exact}` | Verses where the word's Strong's number (or lemma) occurs, as `{bookId, chapter, verse, offsets}` with the matching words' UTF-16 offsets. `all` lists every book 50 verses at a time, with `total`, `page` and `pageSize`, and takes an optional `page` parameter. |
 | `GET /api/interlinear/{corpus}/{bookId}/{chapter}` | JSON with `english` and `verses`. Optional `english=nas95` includes reviewed groups when available. LXX uses glosses. |
+| `GET /api/meaning-search?v={vector}` and `GET /api/similar/{bookId}/{chapter}/{verse}` | Optional meaning search. See the [meaning search HTTP contract](meaning-search.md#http-contract). Without an index they return 503. |
 | `GET /favicon.ico` | 204 with an empty response |
 | `HEAD` on the same paths | Route status and headers with an empty body |
 | Invalid chapter, unknown book ID, or unknown path | 404 |
@@ -250,7 +252,7 @@ The app uses the tokens' already-aligned `book_id`, `chapter`, and `verse` field
 
 Responses of 1 KiB or more are compressed with Brotli or gzip when the request's `Accept-Encoding` allows it, and carry `Vary: Accept-Encoding`. Static files are compressed once at startup.
 
-Successful Scripture API responses (chapters, text search, cross-references, words and interlinear) use `Cache-Control: no-cache` with one weak `ETag`. The server builds it from the database file's path, size and modification time, the NAS95 alignment release, the registered translations, and the server's own source files, so it changes whenever any of them do. A request whose `If-None-Match` matches gets `304 Not Modified`. Static files have an `ETag` from their content and revalidate the same way. Cross-language search responses, a chapter response that could not read its cross-reference counts, JSON error responses, and Session Notes use `Cache-Control: no-store`, because the cross-search index can change without the database changing.
+Successful Scripture API responses (chapters, text search, cross-references, words and interlinear) use `Cache-Control: no-cache` with one weak `ETag`. The server builds it from the database file's path, size and modification time, the NAS95 alignment release, the registered translations, and the server's own source files, so it changes whenever any of them do. A request whose `If-None-Match` matches gets `304 Not Modified`. Static files have an `ETag` from their content and revalidate the same way. Cross-language and meaning search responses, a chapter response that could not read its cross-reference counts, JSON error responses, and Session Notes use `Cache-Control: no-store`, because the cross-search index can change without the database changing.
 
 Text search keeps the sorted matches of the 32 most recent searches in memory, keyed by edition, book filter and query, so later pages reuse them. Each page is highlighted with a single full-text query over its rowid range.
 
@@ -291,6 +293,8 @@ node build-cross-index.js
 ```
 
 The builder reads the same `BIBLE_DB_PATH` as the server and writes `<bible-db-path>.cross-search` and its JSON manifest. `CROSS_SEARCH_DB_PATH` overrides the sidecar path for both commands. The builder accepts the source and output paths as its first two arguments. It leaves the source database read-only and publishes the finished SQLite index by rename. Deploy the database and its matching index together. The server checks the build version and database hash on first Cross-language use. Reference and Text search remain available while that check runs and when the index is unavailable.
+
+Meaning search is optional. Build its sidecar on another computer with `node build-meaning-index.js`, copy `<bible-db-path>.meaning` next to the database, and restart. The server checks it against the NASB text at startup and hides the feature when it is missing or out of date. See [Building the meaning index](meaning-search.md#building-the-meaning-index).
 
 On the local development SSD, the generated index was 140 MiB. The first request including the database hash took 227 ms. Over 20 warm requests per query, loopback API p95 was 3 ms for the Greek proximity example, 10 ms for `LXX:@G2316 AND NAS95:God`, and 25 ms for `GNT:καὶ OR NAS95:the`. These request timings include building the result page. VPS performance remains to be measured.
 

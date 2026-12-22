@@ -1177,6 +1177,10 @@ button.primary:enabled:hover { background: #2c6b50; }
   overflow-wrap: anywhere;
 }
 .search-match > button { margin-bottom: .15rem; }
+.meaning-results { margin-top: .9rem; border-top: 1px solid var(--border); padding-top: .55rem; }
+.meaning-results h3 { margin: 0 0 .35rem; font-size: .95rem; }
+.meaning-status { margin: 0 0 .35rem; font-size: .85rem; }
+.meaning-status[hidden] { display: none; }
 .matching-editions { margin-inline-start: .4rem; }
 #results:not([data-hide-original]) .matching-editions { display: none; }
 .verse-target { background: var(--tint); }
