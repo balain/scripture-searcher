@@ -42,6 +42,16 @@ The production target is a small VPS with 1 GB of RAM. Avoid loading whole table
 
 API responses and static files use ETags, and the browser keeps an offline cache. If you change the shape of a cached response, make sure stale cached copies are ignored or migrated. See [Compression and caching](docs/app-spec.md#compression-and-caching).
 
+## Commits and changelog
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, such as `feat(reader): add a font size control` or `fix(search): preserve quoted phrases`.
+
+After each meaningful commit, add a short entry under **Unreleased** in the [changelog](CHANGELOG.md). Link the short hash to the full GitHub commit URL in a follow-up documentation commit once the hash is final. Skip merge-only and changelog-only commits.
+
+Follow [Keep a Changelog](https://keepachangelog.com/) and use only the categories that apply — Added, Changed, Deprecated, Removed, Fixed, and Security. Put the newest entries first in each category.
+
+At release time, move the entries under a heading like `## [1.2.0] - YYYY-MM-DD` and leave an empty Unreleased section at the top.
+
 ## Pull requests
 
 - Keep each pull request to one change. Split unrelated fixes out.
