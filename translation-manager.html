@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>English translations · Scripture Reader</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/translation-manager.js"></script>
+</head>
+<body>
+<main class="manager">
+  <a href="/">← Scripture Reader</a>
+  <h1>English translations</h1>
+  <p><a href="/docs/translation-guide.html" target="_blank" rel="noopener">Translation Management Guide ↗</a> · Includes sample files</p>
+  <form id="unlock">
+    <label>Local administrator key<input type="password" id="key" required autocomplete="off"></label>
+    <button>Open library</button>
+  </form>
+  <p role="status" id="result"></p>
+  <section hidden id="library">
+    <p class="muted" id="bundled"></p>
+    <label>Manage edition<select id="choice"></select></label>
+    <button id="validate" class="subtle">Validate databases</button>
+    <form id="editor">
+      <fieldset>
+        <legend>Registration</legend>
+        <label>Translation ID<input name="id" required pattern="[A-Z][A-Z0-9]{0,15}" placeholder="ABC"></label>
+        <label>Full name<input name="name" required></label>
+        <label>Edition (optional)<input name="edition"></label>
+        <label>Publisher or license link<input type="url" name="url" required placeholder="https://"></label>
+        <label>Credit or copyright notice<textarea name="credit" rows="2" required></textarea></label>
+        <div id="existing" hidden>
+          <button type="button" id="edit">Save details only</button>
+          <button type="button" class="subtle" id="remove">Remove edition</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend id="operation">Add verse text</legend>
+        <label>Source format<select name="format">
+          <option value="csv">CSV</option><option value="tsv">TSV</option><option value="text">Verse per line</option>
+        </select></label>
+        <p class="muted">Use book, chapter, verse, text in that order. Quote CSV text containing commas. For plain text use “John 3:16 Verse text”. Use a book name, abbreviation or number (1–66).</p>
+        <label>Load UTF-8 file<input type="file" id="file" accept=".txt,.csv,.tsv"></label>
+        <label>Paste or edit source<textarea rows="7" name="source" spellcheck="false"></textarea></label>
+        <button>Check and preview</button>
+      </fieldset>
+    </form>
+    <section id="review" hidden>
+      <h2>Review import</h2>
+      <pre id="summary"></pre>
+      <details id="coverage"><summary>Missing verse ranges</summary><pre id="gaps"></pre></details>
+      <label id="ack"><input type="checkbox" id="accept"> I reviewed the gaps and accept this coverage.</label>
+      <button id="publish">Publish edition</button>
+    </section>
+  </section>
+</main>
+</body>
+</html>

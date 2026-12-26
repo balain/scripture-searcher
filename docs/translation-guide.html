@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Translation Management Guide · Scripture Reader</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<main class="manager guide">
+  <h1>Translation Management Guide</h1>
+  <p>Use the web reader’s <strong>Settings → English translations → Manage translations</strong>
+    to add an edition, check its text and publish it to everyone using this server.
+    Built-in editions are read-only. Keep your original files and publication credits.</p>
+  <nav aria-label="Guide sections">
+    <a href="#setup">Setup</a> · <a href="#prepare">Files and examples</a> ·
+    <a href="#books">Book codes</a> · <a href="#import">Import</a> ·
+    <a href="#verify">Verification</a> · <a href="#manage">Changes</a> ·
+    <a href="#backup">Recovery</a> · <a href="#help">Troubleshooting</a>
+  </nav>
+
+  <h2 id="setup">Enable local administration</h2>
+  <ol>
+    <li>Generate a dedicated random key of at least 32 characters. For example, run
+      <code>openssl rand -hex 32</code> and save the output in a password manager.
+      Keep it separate from the Session Notes key and out of source control.</li>
+    <li>Set <code>TRANSLATION_ADMIN_KEY</code> in the environment of the process that starts
+      the server. For a foreground session in zsh, run the following from the project folder
+      and paste the key at the hidden prompt.</li>
+  </ol>
+  <pre><code>read -rs 'TRANSLATION_ADMIN_KEY?Administrator key: '
+export TRANSLATION_ADMIN_KEY
+node server.js</code></pre>
+  <p>For a managed service, set the variable in its private environment and restart that service.
+    Run one server process. The default writable database is the resolved Bible database path
+    plus <code>.translations</code>, usually <code>data/bcv.db.translations</code>.
+    To choose another location, set <code>TRANSLATION_DB_PATH</code> to a distinct local file
+    in a writable directory. Keep this path consistent across restarts.</p>
+  <p>Open <a href="http://127.0.0.1:3000/translations">the local manager</a> on the server computer.
+    Adjust the port if configured. Enter the key and choose <strong>Open library</strong>.
+    Use HTTP on 127.0.0.1 or localhost. Exclude <code>/api/translations</code> from any public
+    reverse proxy. Close the manager tab when finished. To rotate the key, replace it and restart.
+    To disable management, unset it and restart. Published translations remain available.</p>
+
+  <h2 id="prepare">Prepare a file</h2>
+  <p>Download one example to try the preview.
+    <a href="sample.csv" download>CSV</a> · <a href="sample.tsv" download>TSV</a> ·
+    <a href="sample.txt" download>Verse per line</a>. All three contain the same two fictional
+    test rows. Stop at preview on a live server unless you intend to publish test content.</p>
+  <h3>CSV</h3>
+  <pre>book,chapter,verse,text
+JHN,3,16,"Sample lantern, first line."
+JHN,3,17,"Second line with ""quotation marks""."</pre>
+  <p>Use exactly four fields in this order. Quote fields containing commas or double quotes.
+    Double each literal quote inside a quoted field. TSV uses a single tab between fields.
+    Quotes in TSV are literal. Remove tabs inside verse text before exporting TSV.
+    For either format the first nonblank line may be the header shown above,
+    with <code>book</code> or <code>book_id</code> in the first column.</p>
+  <h3>Verse per line</h3>
+  <pre>John 3:16 Sample lantern, first line.
+John 3:17 Second line with "quotation marks".</pre>
+  <p>Repeat the book and chapter on every line. Use a space before the chapter and after the
+    verse number. Omit the header. Keep chapter 1 even for single-chapter books.</p>
+  <h3>Rules for all formats</h3>
+  <ul>
+    <li>Save UTF-8 plain text with one verse per physical line. Remove markup, headings,
+      notes and page numbers before import. The importer skips blank lines, trims fields,
+      collapses runs of spaces and tabs in text, normalizes Unicode to NFC and sorts by reference.</li>
+    <li>Use positive whole chapter and verse numbers matching the reader. Check the source
+      against the reader at chapter boundaries, especially in Psalms. The app checks ranges
+      but cannot detect correctly numbered text assigned to the wrong verse.</li>
+    <li>Leave out genuinely omitted verses. Keep subsequent numbers intact. Combine fragments
+      of one verse into one row. For a merged range, split only at a verified boundary.
+      If the edition presents inseparable text, record it once at the first corresponding verse
+      and review the remaining gap. Lookup of the other verse will have no text for this edition.
+      Ranges, suffixes such as 3a and verse zero are unsupported.</li>
+    <li>The file and the full JSON request each have a 16 MiB limit. Escaping quotes, tabs and
+      line breaks adds bytes. Remove unnecessary material if the request is too large.
+      Successive replacements cannot append chunks.</li>
+  </ul>
+  <details id="books">
+    <summary>Book numbers, names and codes (1–66)</summary>
+    <p>Use any number, full name or code below. Case, spaces and periods in names are ignored.
+      For example, 43, John, JHN and Jn. all identify the same book.</p>
+    <ol>
+      <li>Genesis (GEN)</li>
+      <li>Exodus (EXO)</li>
+      <li>Leviticus (LEV)</li>
+      <li>Numbers (NUM)</li>
+      <li>Deuteronomy (DEU)</li>
+      <li>Joshua (JOS)</li>
+      <li>Judges (JDG)</li>
+      <li>Ruth (RUT)</li>
+      <li>1 Samuel (1SA)</li>
+      <li>2 Samuel (2SA)</li>
+      <li>1 Kings (1KI)</li>
+      <li>2 Kings (2KI)</li>
+      <li>1 Chronicles (1CH)</li>
+      <li>2 Chronicles (2CH)</li>
+      <li>Ezra (EZR)</li>
+      <li>Nehemiah (NEH)</li>
+      <li>Esther (EST)</li>
+      <li>Job (JOB)</li>
+      <li>Psalms (PSA)</li>
+      <li>Proverbs (PRO)</li>
+      <li>Ecclesiastes (ECC)</li>
+      <li>Song of Solomon (SNG)</li>
+      <li>Isaiah (ISA)</li>
+      <li>Jeremiah (JER)</li>
+      <li>Lamentations (LAM)</li>
+      <li>Ezekiel (EZK)</li>
+      <li>Daniel (DAN)</li>
+      <li>Hosea (HOS)</li>
+      <li>Joel (JOL)</li>
+      <li>Amos (AMO)</li>
+      <li>Obadiah (OBA)</li>
+      <li>Jonah (JON)</li>
+      <li>Micah (MIC)</li>
+      <li>Nahum (NAM)</li>
+      <li>Habakkuk (HAB)</li>
+      <li>Zephaniah (ZEP)</li>
+      <li>Haggai (HAG)</li>
+      <li>Zechariah (ZEC)</li>
+      <li>Malachi (MAL)</li>
+      <li>Matthew (MAT)</li>
+      <li>Mark (MRK)</li>
+      <li>Luke (LUK)</li>
+      <li>John (JHN)</li>
+      <li>Acts (ACT)</li>
+      <li>Romans (ROM)</li>
+      <li>1 Corinthians (1CO)</li>
+      <li>2 Corinthians (2CO)</li>
+      <li>Galatians (GAL)</li>
+      <li>Ephesians (EPH)</li>
+      <li>Philippians (PHP)</li>
+      <li>Colossians (COL)</li>
+      <li>1 Thessalonians (1TH)</li>
+      <li>2 Thessalonians (2TH)</li>
+      <li>1 Timothy (1TI)</li>
+      <li>2 Timothy (2TI)</li>
+      <li>Titus (TIT)</li>
+      <li>Philemon (PHM)</li>
+      <li>Hebrews (HEB)</li>
+      <li>James (JAS)</li>
+      <li>1 Peter (1PE)</li>
+      <li>2 Peter (2PE)</li>
+      <li>1 John (1JN)</li>
+      <li>2 John (2JN)</li>
+      <li>3 John (3JN)</li>
+      <li>Jude (JUD)</li>
+      <li>Revelation (REV)</li>
+    </ol>
+  </details>
+
+  <h2 id="import">Register, review and publish</h2>
+  <ol>
+    <li>Choose <strong>Add a translation</strong>. Use a stable ID beginning with an uppercase
+      letter, followed by uppercase letters or digits, up to 16 characters total. Existing database
+      IDs and NAS95, WLC and LXX are reserved. For a practice preview use <code>DEMO</code>,
+      name “Sample edition”, link <code>https://example.org/</code> and credit “Fictional test data”.</li>
+    <li>For a real edition, confirm permission to serve and cache the text. Enter the full name,
+      optional edition, publisher or license URL (HTTP or HTTPS) and required credit.
+      Each descriptive field accepts up to 2,000 characters.</li>
+    <li>Load a file or paste the source. Confirm <strong>Source format</strong> after loading.
+      Choose <strong>Check and preview</strong>. This saves nothing. The sample should report
+      two verses, zero errors and many missing verses. The preview shows up to three normalized
+      rows in book order, using numeric book IDs.</li>
+    <li>Fix errors using the original line numbers. Check again after edits. Compare the verse
+      count with your source and expand <strong>Missing verse ranges</strong>. The app expects
+      every number from 1 through the base database’s chapter maximum across all 66 books.
+      An NT-only edition will therefore report the entire OT. Accept gaps only after accounting
+      for them. Save corrected source separately before leaving the page.</li>
+    <li>Choose <strong>Publish</strong> with the displayed ID. Wait for the verified verse count.
+      The server rechecks the source, registers the edition, compares stored verses with prepared
+      rows, rebuilds the imported full-text index and checks integrity in one transaction.
+      Failures before commit roll back. No manual JSON edit, index command or restart is needed.</li>
+  </ol>
+
+  <h2 id="verify">Verify the result</h2>
+  <ol>
+    <li>Choose <strong>Validate databases</strong> during a quiet period. Imports and checks can
+      temporarily pause reader requests. Expect a message confirming both databases and the
+      imported search index. This checks SQLite integrity, foreign keys, imported verse bounds,
+      nonempty editions and agreement between the imported index and text.</li>
+    <li>Refresh the reader online. Look up <code>John 3:16–17 @DEMO @NASB</code> for the sample.
+      For a real edition, substitute its ID and compare the first and last verses, punctuation,
+      chapter transitions and known omissions with the source. Check <strong>Settings → Credits</strong>.</li>
+    <li>In Settings, check the new edition and put it first among checked editions. Select
+      <strong>Text search</strong>, clear any book filter and search for a distinctive word
+      such as <code>lantern</code>. The sample should return John 3:16. Try a quoted phrase too.
+      Restore your usual selection afterward.</li>
+  </ol>
+  <p>A passage tag only affects that passage. The primary edition drives ordinary text search
+    and cross-reference excerpts. English cross-language queries and reviewed interlinear
+    alignments remain limited to NAS95. The native iOS reader currently displays NASB.
+    New imports do not require rebuilding the cross-language index.</p>
+
+  <h2 id="manage">Change an imported edition</h2>
+  <p>Select its ID under <strong>Manage edition</strong>. Save any pending source edits elsewhere
+    before switching editions or saving details. The editor resets after a successful change.</p>
+  <ul>
+    <li><strong>Save details only</strong> updates the name, edition, link and credit while preserving text.
+      To change an ID, import under a new ID and verify it before retiring the old one.
+      Existing links containing the old tag will need updating.</li>
+    <li><strong>Replace all verse text</strong> requires the complete revised source. Preview it,
+      review the total and gaps, choose <strong>Replace</strong> and confirm.
+      Any verse absent from the new file disappears from that edition.</li>
+    <li><strong>Remove edition</strong> deletes its registration and verses after confirmation.
+      Remove practice editions when finished. Refresh readers and verify the ID is gone.
+      Removal does not recall previously downloaded copies from offline devices.</li>
+  </ul>
+
+  <h2 id="backup">Back up and recover</h2>
+  <ol>
+    <li>Before replacing or removing text, keep the source and registration details. Stop the server
+      cleanly and copy the companion database to a dated, access-restricted location.
+      Record the matching base database and configured paths. Restart the server.</li>
+    <li>To recover one edition, reimport its saved source and details. To restore the whole library,
+      stop the server, preserve the current file separately and copy the known-good backup to
+      the configured companion path. This reverts every imported edition to the backup date.</li>
+    <li>Confirm the service can write the restored file and directory. Restart, validate both
+      databases and repeat the reading and search checks. If the base database failed validation,
+      restore the matching base and cross-language index separately.</li>
+  </ol>
+
+  <h2 id="help">Troubleshooting</h2>
+  <dl>
+    <dt>Missing link or rejected key</dt>
+    <dd>Check the running process’s environment, restart and refresh online. Use the direct local
+      address and dedicated key. Forwarded requests are rejected.</dd>
+    <dt>Expected book, chapter, verse and text / invalid quoting / unclosed quote</dt>
+    <dd>Check the format selector, delimiter and physical line breaks. Quote CSV commas and
+      double embedded quotes. Only the first 30 errors are listed per check.</dd>
+    <dt>Unknown reference / duplicate verse</dt>
+    <dd>Check the book list and chapter limits. Search for equivalent references such as
+      JHN and 43. Resolve duplicate rows against the original source.</dd>
+    <dt>Empty or damaged text / file decoding failed</dt>
+    <dd>Re-export the original as UTF-8. Check for control characters, replacement symbols
+      and empty fields. Omit intentionally absent verses.</dd>
+    <dt>Edition changed or ID already exists</dt>
+    <dd>Save your edits separately and reload the library. Select the existing edition for
+      replacement or choose an unused ID for a new registration.</dd>
+    <dt>Missing results or interrupted publication</dt>
+    <dd>Reload the library and check the published text before retrying. Reopen the reader
+      online to update its offline cache. Check the primary translation, coverage and book filter,
+      then run validation.</dd>
+    <dt>Database check failed or database is locked</dt>
+    <dd>Pause changes. Check free space, file permissions, the configured paths and whether another
+      server is running. If integrity errors persist, preserve the files and restore a verified backup.</dd>
+  </dl>
+</main>
+</body>
+</html>

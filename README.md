@@ -52,6 +52,19 @@ All settings are environment variables.
 
 Nothing may write the Bible database while the server runs. To replace it, stop the server, swap the file, rebuild the cross-language index and restart. Restart the server after changing app files too, because it loads static assets at startup.
 
+## Manage English translations
+
+See the [Translation Management Guide](docs/translation-guide.html) for a walkthrough, book codes, troubleshooting and recovery. Open it from **Manage translations → Translation Management Guide** or open the HTML file locally. Download example files in [CSV](docs/sample.csv), [TSV](docs/sample.tsv) or [plain text](docs/sample.txt).
+
+Set `TRANSLATION_ADMIN_KEY` to a dedicated random key of at least 32 characters (for example, generate one with `openssl rand -hex 32`) in the server environment and restart once. Keep the key private. Open the reader directly at <http://127.0.0.1:3000>, then **Settings → English translations → Manage translations**. Exclude `/api/translations` from reverse proxy routes. Removing the key disables administration while keeping published translations available to readers.
+
+1. Enter the key and choose **Add a translation**. Provide a unique uppercase ID, name, link, credit and optional edition. Use texts you have permission to serve and cache.
+2. Load or paste UTF-8 CSV or TSV with four columns in order (`book,chapter,verse,text`, optional header), or plain text like `John 3:16 Example text`. Use one physical line per verse, with no markup. Quote CSV text containing commas and double embedded quotes. The JSON request limit is 16 MiB.
+3. Choose **Check and preview**. Correct flagged lines in the editor. Review the sample and missing ranges, including any intentional omissions, then publish. Check a reference with the new tag and run Text search with the edition first in Settings.
+4. Choose an imported edition to edit registration, replace its entire text or remove it. Keep source files for recovery. **Validate databases** runs SQLite integrity and foreign key checks on both databases and verifies the imported index. Run it during quiet periods because checks and imports can pause requests.
+
+The app stores registrations, verses and full-text search in `TRANSLATION_DB_PATH` (default `<resolved Bible database path>.translations`). Use a distinct, writable local file and one server process. Include it in stopped-server backups. Built-in translations remain read-only. No cross-language rebuild is needed for imports.
+
 ## Operations
 
 - **Health check.** Request `/` and `/api/chapters/1/1`.
