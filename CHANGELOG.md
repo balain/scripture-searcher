@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
 ### Added
 
 - The reader and Settings now show the installed web version.
