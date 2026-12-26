@@ -13,7 +13,7 @@
     to add an edition, check its text and publish it to everyone using this server.
     Built-in editions are read-only. Keep your original files and publication credits.</p>
   <nav aria-label="Guide sections">
-    <a href="#setup">Setup</a> · <a href="#prepare">Files and examples</a> ·
+    <a href="#setup">Local setup</a> · <a href="#vpn">VPN setup</a> · <a href="#prepare">Files and examples</a> ·
     <a href="#books">Book codes</a> · <a href="#import">Import</a> ·
     <a href="#verify">Verification</a> · <a href="#manage">Changes</a> ·
     <a href="#backup">Recovery</a> · <a href="#help">Troubleshooting</a>
@@ -40,7 +40,41 @@ node server.js</code></pre>
     Adjust the port if configured. Enter the key and choose <strong>Open library</strong>.
     Use HTTP on 127.0.0.1 or localhost. Exclude <code>/api/translations</code> from any public
     reverse proxy. Close the manager tab when finished. To rotate the key, replace it and restart.
-    To disable management, unset it and restart. Published translations remain available.</p>
+    To disable local management, unset it and restart. Published translations remain available.</p>
+
+  <h2 id="vpn">Administer remotely with Tailscale Serve</h2>
+  <p>The remote manager uses the same library and operations as the local manager. It has its
+    own HTTPS address and key. Local administration is optional. The reader’s Settings link
+    opens the local manager only. Bookmark the VPN address for remote use.</p>
+  <ol>
+    <li>On the reader host check <code>tailscale serve status</code>. Choose an unused HTTPS
+      port, such as 8443. Enable HTTPS for your tailnet if needed. Restrict access to the
+      chosen port in your tailnet policy. Keep the manager off public proxies and Funnel.</li>
+    <li>Set these variables in the reader service environment. Substitute your node’s full
+      Tailscale DNS name and exact Tailscale login names. Separate multiple logins with commas.
+      Generate a private key with <code>openssl rand -hex 32</code>. Use a different value from
+      the local administrator and Session Notes keys.</li>
+  </ol>
+  <pre>TRANSLATION_VPN_ORIGIN=https://reader.example.ts.net:8443
+TRANSLATION_VPN_USERS=admin@example.org
+TRANSLATION_VPN_KEY=&lt;replace with generated key&gt;
+TRANSLATION_VPN_PORT=3100</pre>
+  <ol start="3">
+    <li>Restart the app. The first three settings enable VPN access together. The last sets the
+      internal loopback port (default 3100). On that same computer run
+      <code>tailscale serve --bg --https=8443 http://127.0.0.1:3100</code>.
+      Verify the reported address matches the configured origin exactly, without a path or
+      trailing slash. Omit the port in the origin for standard HTTPS port 443.</li>
+    <li>From a user-owned, untagged device connected to Tailscale, open that HTTPS address.
+      Enter the VPN key and choose <strong>Open library</strong>. Preview a sample file to
+      verify the connection without publishing. Confirm an unlisted user cannot open the
+      manager. Use <strong>Lock library</strong> or close the tab after saving your work.</li>
+  </ol>
+  <p>For a 403 response, check the login list, exact HTTPS origin and Serve target.
+    Tagged devices lack the required <a href="https://tailscale.com/docs/features/tailscale-serve">Serve identity headers</a>.
+    Ten failed keys within ten minutes block that login until the window expires.
+    To disable the example route, run <code>tailscale serve --https=8443 off</code> on the host,
+    remove all four VPN variables and restart the app. Other Serve routes can remain active.</p>
 
   <h2 id="prepare">Prepare a file</h2>
   <p>Download one example to try the preview.
@@ -227,7 +261,7 @@ John 3:17 Second line with "quotation marks".</pre>
   <dl>
     <dt>Missing link or rejected key</dt>
     <dd>Check the running process’s environment, restart and refresh online. Use the direct local
-      address and dedicated key. Forwarded requests are rejected.</dd>
+      address and dedicated key. For VPN access use the <a href="#vpn">separate Serve address and key</a>.</dd>
     <dt>Expected book, chapter, verse and text / invalid quoting / unclosed quote</dt>
     <dd>Check the format selector, delimiter and physical line breaks. Quote CSV commas and
       double embedded quotes. Only the first 30 errors are listed per check.</dd>

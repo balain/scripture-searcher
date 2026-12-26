@@ -56,7 +56,7 @@ Nothing may write the Bible database while the server runs. To replace it, stop 
 
 See the [Translation Management Guide](docs/translation-guide.html) for a walkthrough, book codes, troubleshooting and recovery. Open it from **Manage translations → Translation Management Guide** or open the HTML file locally. Download example files in [CSV](docs/sample.csv), [TSV](docs/sample.tsv) or [plain text](docs/sample.txt).
 
-Set `TRANSLATION_ADMIN_KEY` to a dedicated random key of at least 32 characters (for example, generate one with `openssl rand -hex 32`) in the server environment and restart once. Keep the key private. Open the reader directly at <http://127.0.0.1:3000>, then **Settings → English translations → Manage translations**. Exclude `/api/translations` from reverse proxy routes. Removing the key disables administration while keeping published translations available to readers.
+Set `TRANSLATION_ADMIN_KEY` to a dedicated random key of at least 32 characters (for example, generate one with `openssl rand -hex 32`) in the server environment and restart once. Keep the key private. Open the reader directly at <http://127.0.0.1:3000>, then **Settings → English translations → Manage translations**. Exclude `/api/translations` from reverse proxy routes. Removing the key disables local administration while keeping published translations available to readers.
 
 1. Enter the key and choose **Add a translation**. Provide a unique uppercase ID, name, link, credit and optional edition. Use texts you have permission to serve and cache.
 2. Load or paste UTF-8 CSV or TSV with four columns in order (`book,chapter,verse,text`, optional header), or plain text like `John 3:16 Example text`. Use one physical line per verse, with no markup. Quote CSV text containing commas and double embedded quotes. The JSON request limit is 16 MiB.
@@ -64,6 +64,19 @@ Set `TRANSLATION_ADMIN_KEY` to a dedicated random key of at least 32 characters 
 4. Choose an imported edition to edit registration, replace its entire text or remove it. Keep source files for recovery. **Validate databases** runs SQLite integrity and foreign key checks on both databases and verifies the imported index. Run it during quiet periods because checks and imports can pause requests.
 
 The app stores registrations, verses and full-text search in `TRANSLATION_DB_PATH` (default `<resolved Bible database path>.translations`). Use a distinct, writable local file and one server process. Include it in stopped-server backups. Built-in translations remain read-only. No cross-language rebuild is needed for imports.
+
+### Remote administration over Tailscale Serve
+
+The optional VPN manager uses a separate loopback listener. Keep the public proxy pointed only at the normal reader. Choose an unused HTTPS port on the Tailscale node and check existing routes with `tailscale serve status`. For example, set these service environment variables, substituting the node’s actual DNS name, your Tailscale login and a fresh secret generated with `openssl rand -hex 32`.
+
+```ini
+TRANSLATION_VPN_ORIGIN=https://reader.example.ts.net:8443
+TRANSLATION_VPN_USERS=admin@example.org
+TRANSLATION_VPN_KEY=<separate-random-secret>
+TRANSLATION_VPN_PORT=3100
+```
+
+Restart the app. On the same host run `tailscale serve --bg --https=8443 http://127.0.0.1:3100`. Open the configured HTTPS origin from an authorized user’s untagged device and enter the VPN key. See the [guide](docs/translation-guide.html#vpn) for verification and shutdown and the [Serve CLI reference](https://tailscale.com/docs/reference/tailscale-cli/serve) for port options.
 
 ## Operations
 

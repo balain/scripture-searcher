@@ -9,15 +9,16 @@
 </head>
 <body>
 <main class="manager">
-  <a href="/">← Scripture Reader</a>
+  <a id="reader-link" href="/">← Scripture Reader</a>
   <h1>English translations</h1>
   <p><a href="/docs/translation-guide.html" target="_blank" rel="noopener">Translation Management Guide ↗</a> · Includes sample files</p>
   <form id="unlock">
-    <label>Local administrator key<input type="password" id="key" required autocomplete="off"></label>
+    <label><span id="key-label">Local administrator key</span><input type="password" id="key" required autocomplete="off"></label>
     <button>Open library</button>
   </form>
   <p role="status" id="result"></p>
   <section hidden id="library">
+    <button id="lock" class="subtle">Lock library</button>
     <p class="muted" id="bundled"></p>
     <label>Manage edition<select id="choice"></select></label>
     <button id="validate" class="subtle">Validate databases</button>

@@ -69,10 +69,13 @@ for (const { book_id: bookId, chapter, last_verse: lastVerse } of verseCountsQue
     bookCounts[chapter - 1] = lastVerse;
   }
 }
+const { vpnConfig, createAccess } = require('./translation-access');
+const vpn = vpnConfig(process.env);
 const adminKey = process.env.TRANSLATION_ADMIN_KEY;
 if (adminKey && adminKey.length < 32) throw Error('Use at least 32 characters for TRANSLATION_ADMIN_KEY.');
+const authorize = createAccess(adminKey, vpn);
 const storePath = process.env.TRANSLATION_DB_PATH || sourcePath + '.translations';
-const store = adminKey || require('node:fs').existsSync(storePath)
+const store = adminKey || vpn || require('node:fs').existsSync(storePath)
   ? require('./translation-store').openStore(storePath, db, verseCounts,
     new Set([...storedTranslations, 'NAS95', 'LXX', 'WLC'].map((id) => id.toUpperCase()))) : null;
 const imported = new Set();
@@ -158,7 +161,7 @@ function refreshReader() {
     .replace('__APP_FILES__', JSON.stringify(offlineFiles)));
   assets.set('/sw.js', asset(workerBody, 'text/javascript'));
 
-  if (adminKey) {
+  if (adminKey || vpn) {
     for (const [file, type] of [['translation-guide.html', 'text/html'], ['sample.csv', 'text/csv'],
       ['sample.tsv', 'text/tab-separated-values'], ['sample.txt', 'text/plain']]) {
       assets.set('/docs/' + file, asset(readFileSync(join(__dirname, 'docs', file)), type));
@@ -262,16 +265,17 @@ function loadCrossSearch() {
   return crossSearchIndex;
 }
 
-http.createServer(async (req, res) => {
+async function handleRequest(req, res, remote = false) {
   const path = req.url.split('?')[0];
   if (path === '/api/translations') {
     const reply = (status, body) => sendJson(req, res, status, body, { cacheable: false });
-    if (!adminKey || req.method !== 'POST' || !['localhost', '127.0.0.1'].includes(req.headers.host?.split(':')[0]) ||
-        Object.keys(req.headers).some((key) => /^(forwarded|x-forwarded-|x-real-ip)/.test(key)) ||
-        req.headers.origin !== 'http://' + req.headers.host ||
-        req.headers.authorization !== 'Bearer ' + adminKey) {
-      return reply(403, { error: 'Use the local server address and administrator key.' });
+    const status = authorize(req, remote);
+    if (status.retryAfter) {
+      res.setHeader('Retry-After', String(status.retryAfter));
+      return reply(429, { error: 'Too many failed attempts. Try again in ' + Math.ceil(status.retryAfter / 60) + ' minutes.' });
     }
+    if (status !== 200) return reply(status, { error: status === 401 ?
+      'Check the administrator key for this connection.' : 'Translation administration is unavailable for this connection.' });
     try {
       const chunks = [];
       let length = 0;
@@ -286,6 +290,14 @@ http.createServer(async (req, res) => {
     } catch (error) {
       return reply(400, { error: error.message });
     }
+  }
+  const management = path === '/translations' || path === '/translation-manager.js' || path.startsWith('/docs/');
+  if (remote) {
+    if (!vpn.logins.has(req.headers['tailscale-user-login'])) return res.writeHead(403).end();
+    if (path === '/') return res.writeHead(302, { Location: '/translations' }).end();
+    if (!management && path !== '/styles.css') return res.writeHead(404).end();
+  } else if (management && !adminKey) {
+    return res.writeHead(404).end();
   }
   if (path === '/api/session-notes' || path.startsWith('/api/session-notes/')) {
     try {
@@ -469,6 +481,13 @@ http.createServer(async (req, res) => {
     return;
   }
   sendBody(req, res, 200, { ...headers, 'Content-Type': type.startsWith('image/') ? type : type + '; charset=utf-8' }, body, variants);
-}).listen(port, '127.0.0.1', () => {
+}
+
+if (vpn) {
+  http.createServer((req, res) => handleRequest(req, res, true)).listen(vpn.port, '127.0.0.1', () => {
+    console.log('Translation administration for Tailscale Serve on 127.0.0.1:' + vpn.port);
+  });
+}
+http.createServer(handleRequest).listen(port, '127.0.0.1', () => {
   console.log('listening on http://127.0.0.1:' + port);
 });

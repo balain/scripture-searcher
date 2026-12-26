@@ -3,11 +3,23 @@ const form = el('editor');
 const fields = form.elements;
 let editions = [], current, pending, key, busy = false;
 
+if (location.protocol === 'https:') {
+  el('reader-link').hidden = true;
+  el('key-label').textContent = 'VPN administrator key';
+}
+el('lock').onclick = () => {
+  if (fields.source.value && !confirm('Lock the library and discard unsaved source text?')) return;
+  key = undefined;
+  form.reset();
+  location.reload();
+};
+
 async function request(data) {
   const response = await fetch('/api/translations', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
+  if (response.status === 413) throw Error('Request exceeds the upload limit.');
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
   return result;

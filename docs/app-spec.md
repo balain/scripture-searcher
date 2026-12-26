@@ -13,13 +13,15 @@ This specification describes the implementation in this checkout, including the 
 
 The supplied database stores the NASB 1995 edition under `NASB`, plus the KJV, ASV, and LEB. `translations.json` registers each English translation with its name, link, and credit. The server offers the registered translations that have rows in `verses`. The web app also registers editions in a companion database through [Manage English translations](../README.md#manage-english-translations).
 
-### Local translation management
+### Translation management
 
 With TRANSLATION_ADMIN_KEY configured, Settings links to /translations. POST /api/translations accepts same-origin local HTTP requests authenticated with the dedicated bearer key. Actions are list, preview, import, edit, remove and validate. The editor accepts CSV, TSV and verse-per-line input, normalizes Unicode to NFC and collapses horizontal whitespace. It rejects unknown or duplicate references, damaged or empty text and verse numbers outside the base chapter limits. Gaps are measured against verses 1 through each chapter maximum. Incomplete editions require acknowledgment.
 
+[VPN administration](translation-guide.html#vpn) runs on a separate loopback port behind Tailscale Serve. The listener exposes the manager, guide, examples, styles and translation API only. It requires an allowed Tailscale-User-Login on every request and the exact configured HTTPS Origin and separate VPN bearer key for API calls. Ten failed keys block that login for the remainder of a ten-minute window. Local access has its own counter. The ordinary reader listener never accepts VPN authentication.
+
 The companion SQLite database holds editions (metadata and revision), verses and an external-content verses_fts index. Import revalidates the source, verifies all stored rows against prepared text, rebuilds the index and checks database and index integrity before commit. Failed transactions roll back. Updates require the current revision. Changes refresh the reader registry, text search, cross-reference excerpts and cache versions. Reload open readers after publication. Cross-language search and interlinear alignments retain their existing edition limits.
 
-**Future enhancement for iOS** — Decode and cache all English editions, expose the registry and credits, support ordered selection, passage tags and primary-edition searches and excerpts. Preserve existing NASB-only cached passages during migration. Administration stays on the local web app.
+**Future enhancement for iOS** — Decode and cache all English editions, expose the registry and credits, support ordered selection, passage tags and primary-edition searches and excerpts. Preserve existing NASB-only cached passages during migration. Administration stays in the web app.
 
 ## English translations
 
