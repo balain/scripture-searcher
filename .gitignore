@@ -4,3 +4,5 @@
 xcuserdata/
 sync.sh
 
+justfile
+
