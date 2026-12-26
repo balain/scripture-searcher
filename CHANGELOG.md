@@ -4,6 +4,8 @@
 
 ### Added
 
+- The reader and Settings now show the installed web version.
+- Stable version tags trigger tests, GitHub release publication, and automatic web deployment.
 - Administrators can access translation management remotely through Tailscale Serve. ([`6dcc441`](https://github.com/balain/scripture-searcher/commit/6dcc4415f54b00aa3f170952170beed68310d790))
 - Administrators can manage English translations in the app and validate translation files before importing them. See the [translation guide](docs/translation-guide.html). ([`b8a9558`](https://github.com/balain/scripture-searcher/commit/b8a9558fe1b6a3e360135e8777b92250434818d7))
 - Added the README, MIT license, and contributor guide. ([`ea224e9`](https://github.com/balain/scripture-searcher/commit/ea224e90b91d052370e07a4cee17241f7231fbd7))

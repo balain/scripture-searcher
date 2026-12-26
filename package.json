@@ -1,7 +1,9 @@
 {
   "name": "scripture-reader",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
+    "release": "node scripts/release.mjs",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test"
   }
 }

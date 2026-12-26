@@ -117,6 +117,7 @@ function refreshReader() {
   ]));
 
   const indexHtml = readFileSync(join(__dirname, 'index.html'), 'utf8')
+    .replaceAll('__APP_VERSION__', escapeAttribute(require('./package.json').version))
     .replace('data-verse-counts-url="' + verseCountsBasePath + '"', 'data-verse-counts-url="' + verseCountsPath + '"')
     .replace('data-nas95-alignment=""', 'data-nas95-alignment="' + (nas95Alignments?.metadata.releaseId ?? '') + '"')
     .replace('<!-- translation-manager -->', adminKey ? '<a href="/translations">Manage translations</a>' : '')

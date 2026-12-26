@@ -68,3 +68,19 @@ Please don't report security problems, such as a way around the Session Notes ke
 ## License
 
 By contributing, you agree that your contributions are licensed under the project's [MIT License](LICENSE).
+
+## Publishing a release
+
+Commit the Unreleased notes and push main to the gh remote. From a clean, up-to-date main checkout, run one command on demand.
+
+- `npm run release -- patch` for fixes
+- `npm run release -- minor` for new compatible features
+- `npm run release -- major` for breaking changes
+
+The command updates package.json and the iOS marketing version, dates the changelog in UTC, runs tests, commits, and pushes main and an annotated tag atomically. If the push fails, inspect the remote before retrying the same push. The iOS upload and build number remain separate.
+
+The [Release workflow](.github/workflows/release.yml) tests stable tags matching the package and latest changelog entry on main. It publishes those notes to GitHub Releases and advances the production branch. Reserve that branch for automation. A main push alone never deploys. Rerun a failed workflow after resolving infrastructure problems.
+
+The VPS runs a copy of [deploy.sh](scripts/deploy.sh) from outside the checkout every minute. Install updates to that copy separately. It requires a clean tracked checkout in ~/www, read access to origin, Node, curl, flock and noninteractive permission to restart myapp. It checks the tag and main ancestry, checks out the exact commit, restarts myapp, and verifies both version labels on port 3000. Inspect ~/.reader-deploy.log for the result.
+
+A failed health check restores the prior code and records the failed commit in ~/.reader-deploy-failed. Move that file aside to retry after fixing the problem, or publish a corrective patch. For manual rollback, pause the reader-deploy cron entry before checking out an earlier tag and restarting myapp. Resume after publishing a corrective release. Code rollback does not restore databases.
