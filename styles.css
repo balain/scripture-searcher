@@ -1242,6 +1242,21 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .reading-plan-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .4rem; }
 .reading-plan-settings, .offline-download { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block: .4rem; }
 .manage-history, .settings-credits { border-top: 1px solid var(--border); margin-top: .65rem; padding-top: .55rem; }
+.settings-group { margin-top: .9rem; }
+.settings-group > h3 {
+  margin: 0 0 .5rem;
+  padding-bottom: .25rem;
+  font-size: .95rem;
+  border-bottom: 1px solid var(--border);
+}
+.settings-group .manage-history:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+/* The preview sits beside the size and font controls when there is room, and under them on a phone. */
+.text-settings { display: grid; gap: .2rem .9rem; align-items: start; }
+@media (width >= 48rem) {
+  #settings-dialog { width: min(46rem, calc(100% - 1rem)); }
+  .text-settings { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .text-settings .font-preview { margin-top: .55rem; }
+}
 :is(.manage-history, .settings-credits) > summary { cursor: pointer; font-weight: 600; }
 .settings-credits p { margin-block-start: .35rem; font-size: .875rem; }
 #history-status, .undo-row { margin-top: .4rem; }

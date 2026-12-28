@@ -125,6 +125,18 @@ Add `&page=n` for a later page of search or occurrence results. The app ignores 
 
 ## Settings
 
+Settings groups its options under headings, in this order:
+
+| Group | Contents |
+| --- | --- |
+| Reading | English translations, Highlight differences, Theme, Passage font size, Space between verses, the three fonts, and the text preview beside them |
+| Lookup | Sermon mode, Picker selection, Navigator bubble size, the two copy options, Open History on startup |
+| Data | History (delete entries, undo, clear history), Offline reading, Highlights, bookmarks and notes |
+| Reading plan | The reading plan, as its own section |
+| Credits | Translation credits and the cross-reference attribution |
+
+The group headings are level-3 headings that label their sections, so screen readers can list and jump to them. Each option appears in one group and keeps its saved name, so regrouping changed no saved preference. On a window at least 48rem wide, the dialog widens and the text preview sits beside the size and font controls; on a phone it follows them.
+
 Changes apply immediately and persist per browser and origin. The Settings preview shows how font, size, and spacing changes affect the text before the dialog closes. Typefaces come from the device and fall back to the configured generic font family when a named face is unavailable.
 
 | Preference | Values | Default |
@@ -166,9 +178,9 @@ Focusing or clicking the search box opens a list of up to 10 past entries for th
 
 | Action | Effect |
 | --- | --- |
-| Settings → Manage history → Delete | Removes one history entry. Saved chapters remain. |
-| Settings → Manage history → Undo | Restores the most recent deletion and its original position. Undo is available until the page reloads, another entry is deleted, or history is cleared. |
-| Settings → Manage history → Clear history | After confirmation, removes every history entry and discards any pending undo. Saved chapters, highlights, bookmarks and notes remain. Disabled when history is empty. |
+| Settings → Data → History → Delete | Removes one history entry. Saved chapters remain. |
+| Settings → Data → History → Undo | Restores the most recent deletion and its original position. Undo is available until the page reloads, another entry is deleted, or history is cleared. |
+| Settings → Data → History → Clear history | After confirmation, removes every history entry and discards any pending undo. Saved chapters, highlights, bookmarks and notes remain. Disabled when history is empty. |
 
 Passage text has one cache: the service worker's saved chapters, described under offline reading. A lookup requests its chapters, and the worker answers from a saved chapter when there is one, so any reference within a saved chapter opens offline. **Settings → Offline reading → Clear saved chapters** is the one place to clear passage text. Where service workers are unavailable, such as plain HTTP on an address other than `localhost`, nothing is saved for offline use; the browser's HTTP cache still revalidates chapters with their ETags.
 

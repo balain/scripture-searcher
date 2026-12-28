@@ -382,126 +382,150 @@
         <h2 id="settings-heading">Settings <small class="muted" data-app-version>v__APP_VERSION__</small></h2>
         <button autofocus>Close</button>
       </form>
-      <fieldset id="translation-settings" class="translation-settings">
-        <legend>English translations</legend>
-        <p class="muted">Check one or more. The first checked translation is primary: search, cross-reference excerpts, and differences use it. Add <code>@KJV</code> after a reference to choose translations for that passage.</p>
-        <ol class="translation-list" data-translation-list="settings"></ol>
-        <!-- translation-manager -->
-        <p id="translation-status" class="sr-only" role="status"></p>
-      </fieldset>
-      <div id="preferences">
-        <label class="history-preference"><input type="checkbox" id="highlight-differences" name="highlightDifferences"> Highlight words that differ from the primary translation</label>
-        <div class="setting theme-setting">
-          <span id="theme-label">Theme</span>
-          <div class="choice-options" role="radiogroup" aria-labelledby="theme-label">
-            <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
-            <label><input type="radio" name="theme" value="light"><span>Light</span></label>
-            <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      <section class="settings-group" aria-labelledby="settings-reading-heading">
+        <h3 id="settings-reading-heading">Reading</h3>
+        <fieldset id="translation-settings" class="translation-settings">
+          <legend>English translations</legend>
+          <p class="muted">Check one or more. The first checked translation is primary: search, cross-reference excerpts, and differences use it. Add <code>@KJV</code> after a reference to choose translations for that passage.</p>
+          <ol class="translation-list" data-translation-list="settings"></ol>
+          <!-- translation-manager -->
+          <p id="translation-status" class="sr-only" role="status"></p>
+        </fieldset>
+        <div id="preferences" data-preferences>
+          <label class="history-preference"><input type="checkbox" id="highlight-differences" name="highlightDifferences"> Highlight words that differ from the primary translation</label>
+          <div class="setting theme-setting">
+            <span id="theme-label">Theme</span>
+            <div class="choice-options" role="radiogroup" aria-labelledby="theme-label">
+              <label><input type="radio" name="theme" value="system" checked><span>System</span></label>
+              <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+              <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+            </div>
+          </div>
+          <div class="text-settings">
+            <div class="text-controls">
+            <div class="setting">
+              <label for="verse-size">Passage font size</label>
+              <div class="size-control">
+                <input type="range" id="verse-size" name="verseSize" min="10" max="48" value="18">
+                <output for="verse-size" id="size-value">18 px</output>
+              </div>
+            </div>
+            <div class="setting">
+              <label for="verse-spacing">Space between verses</label>
+              <div class="size-control">
+                <input type="range" id="verse-spacing" name="verseSpacing" min="0" max="32" value="16">
+                <output for="verse-spacing" id="spacing-value">16 px</output>
+              </div>
+            </div>
+            <div class="setting">
+              <label for="english-font">English font</label>
+              <select id="english-font" name="englishFont">
+                <option value="system-ui, sans-serif">System sans-serif</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="Arial, sans-serif">Arial</option>
+                <option value="Times New Roman, serif">Times New Roman</option>
+              </select>
+            </div>
+            <div class="setting">
+              <label for="hebrew-font">Hebrew font</label>
+              <select id="hebrew-font" name="hebrewFont">
+                <option value="serif">System serif</option>
+                <option value="SBL Hebrew, serif">SBL Hebrew</option>
+                <option value="Ezra SIL, serif">Ezra SIL</option>
+                <option value="Arial, sans-serif">Arial</option>
+              </select>
+            </div>
+            <div class="setting">
+              <label for="greek-font">Greek font</label>
+              <select id="greek-font" name="greekFont">
+                <option value="serif">System serif</option>
+                <option value="SBL Greek, serif">SBL Greek</option>
+                <option value="Gentium Plus, serif">Gentium Plus</option>
+                <option value="Georgia, serif">Georgia</option>
+              </select>
+            </div>
+            <p class="muted">Fonts use your device’s installed typefaces.</p>
+            </div>
+            <div class="font-preview" aria-label="Font preview">
+              <div class="preview-verse">
+                <p class="english">In the beginning</p>
+                <p class="original" lang="he" dir="rtl">בְּרֵאשִׁית</p>
+              </div>
+              <div class="preview-verse">
+                <p class="english">The light shines</p>
+                <p class="original" lang="grc">τὸ φῶς φαίνει</p>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="setting">
-          <label for="verse-spacing">Space between verses</label>
-          <div class="size-control">
-            <input type="range" id="verse-spacing" name="verseSpacing" min="0" max="32" value="16">
-            <output for="verse-spacing" id="spacing-value">16 px</output>
+      </section>
+      <section class="settings-group" aria-labelledby="settings-lookup-heading">
+        <h3 id="settings-lookup-heading">Lookup</h3>
+        <div data-preferences>
+          <label class="history-preference"><input type="checkbox" id="sermon-mode" name="sermonMode"> Sermon mode: add each lookup above the earlier passages and clear the field for the next reference</label>
+          <div class="setting theme-setting">
+            <span id="selection-mode-label">Picker selection</span>
+            <div class="choice-options" role="radiogroup" aria-labelledby="selection-mode-label">
+              <label><input type="radio" name="selectionMode" value="prepend" checked><span>Prepend</span></label>
+              <label><input type="radio" name="selectionMode" value="append"><span>Append</span></label>
+              <label><input type="radio" name="selectionMode" value="replace"><span>Replace</span></label>
+            </div>
           </div>
-        </div>
-        <div class="setting">
-          <label for="verse-size">Passage font size</label>
-          <div class="size-control">
-            <input type="range" id="verse-size" name="verseSize" min="10" max="48" value="18">
-            <output for="verse-size" id="size-value">18 px</output>
+          <div class="setting">
+            <label for="picker-bubble-size">Navigator bubble size</label>
+            <div class="size-control">
+              <input type="range" id="picker-bubble-size" name="pickerBubbleSize" min="80" max="150" step="10" value="100">
+              <output for="picker-bubble-size" id="picker-bubble-value">100%</output>
+            </div>
           </div>
+          <label class="history-preference"><input type="checkbox" id="copy-without-numbers" name="copyWithoutNumbers"> Leave verse numbers out of copied passages</label>
+          <label class="history-preference"><input type="checkbox" id="copy-original" name="copyOriginal"> Include Hebrew and Greek in copied passages</label>
+          <label class="history-preference"><input type="checkbox" id="history-on-start" name="historyOnStart"> Open History on startup</label>
         </div>
-        <div class="setting">
-          <label for="english-font">English font</label>
-          <select id="english-font" name="englishFont">
-            <option value="system-ui, sans-serif">System sans-serif</option>
-            <option value="Georgia, serif">Georgia</option>
-            <option value="Arial, sans-serif">Arial</option>
-            <option value="Times New Roman, serif">Times New Roman</option>
-          </select>
-        </div>
-        <div class="setting">
-          <label for="hebrew-font">Hebrew font</label>
-          <select id="hebrew-font" name="hebrewFont">
-            <option value="serif">System serif</option>
-            <option value="SBL Hebrew, serif">SBL Hebrew</option>
-            <option value="Ezra SIL, serif">Ezra SIL</option>
-            <option value="Arial, sans-serif">Arial</option>
-          </select>
-        </div>
-        <div class="setting">
-          <label for="greek-font">Greek font</label>
-          <select id="greek-font" name="greekFont">
-            <option value="serif">System serif</option>
-            <option value="SBL Greek, serif">SBL Greek</option>
-            <option value="Gentium Plus, serif">Gentium Plus</option>
-            <option value="Georgia, serif">Georgia</option>
-          </select>
-        </div>
-        <div class="font-preview" aria-label="Font preview">
-          <div class="preview-verse">
-            <p class="english">In the beginning</p>
-            <p class="original" lang="he" dir="rtl">בְּרֵאשִׁית</p>
+      </section>
+      <p id="settings-status" role="status"></p>
+      <section class="settings-group" aria-labelledby="settings-data-heading">
+        <h3 id="settings-data-heading">Data</h3>
+        <details class="manage-history">
+          <summary>History</summary>
+          <div class="undo-row">
+            <p id="manage-status" role="status"></p>
+            <button type="button" id="undo-delete" hidden>Undo</button>
+            <button type="button" id="clear-history" disabled>Clear history</button>
           </div>
-          <div class="preview-verse">
-            <p class="english">The light shines</p>
-            <p class="original" lang="grc">τὸ φῶς φαίνει</p>
+          <ul id="manage-list"></ul>
+          <nav class="history-pages" aria-label="Manage history pages" hidden>
+            <button type="button" data-page-step="-1">Newer</button>
+            <button type="button" data-page-step="1">Older</button>
+          </nav>
+        </details>
+        <details class="manage-history" id="offline-reading">
+          <summary>Offline reading</summary>
+          <p class="muted">Chapters you read are saved on this device, so they open without a connection. Search, word details, cross-references and Session Notes still need one.</p>
+          <p id="offline-usage" class="muted"></p>
+          <div class="offline-download">
+            <label for="offline-book">Save for offline</label>
+            <select id="offline-book">
+              <option value="all">Whole Bible (about 35 MB)</option>
+            </select>
+            <button type="button" id="offline-download">Download</button>
+            <button type="button" id="offline-cancel" hidden>Cancel</button>
           </div>
-        </div>
-        <p class="muted">Fonts use your device’s installed typefaces.</p>
-        <div class="setting">
-          <label for="picker-bubble-size">Navigator bubble size</label>
-          <div class="size-control">
-            <input type="range" id="picker-bubble-size" name="pickerBubbleSize" min="80" max="150" step="10" value="100">
-            <output for="picker-bubble-size" id="picker-bubble-value">100%</output>
+          <div class="undo-row">
+            <p id="offline-status" role="status"></p>
+            <button type="button" id="offline-clear">Clear saved chapters</button>
           </div>
-        </div>
-        <div class="setting theme-setting">
-          <span id="selection-mode-label">Picker selection</span>
-          <div class="choice-options" role="radiogroup" aria-labelledby="selection-mode-label">
-            <label><input type="radio" name="selectionMode" value="prepend" checked><span>Prepend</span></label>
-            <label><input type="radio" name="selectionMode" value="append"><span>Append</span></label>
-            <label><input type="radio" name="selectionMode" value="replace"><span>Replace</span></label>
+        </details>
+        <details class="manage-history">
+          <summary>Highlights, bookmarks and notes</summary>
+          <p class="muted">Clearing history or saved chapters keeps these. While the Session Notes access key is entered in this tab, they sync with the other devices that use it.</p>
+          <p id="annotation-sync" class="muted" role="status"></p>
+          <div class="undo-row">
+            <p id="annotation-status" role="status"></p>
+            <button type="button" id="clear-annotations" disabled>Clear highlights, bookmarks and notes</button>
           </div>
-        </div>
-        <label class="history-preference"><input type="checkbox" id="sermon-mode" name="sermonMode"> Sermon mode: add each lookup above the earlier passages and clear the field for the next reference</label>
-        <label class="history-preference"><input type="checkbox" id="copy-without-numbers" name="copyWithoutNumbers"> Leave verse numbers out of copied passages</label>
-        <label class="history-preference"><input type="checkbox" id="copy-original" name="copyOriginal"> Include Hebrew and Greek in copied passages</label>
-        <label class="history-preference"><input type="checkbox" id="history-on-start" name="historyOnStart"> Open History on startup</label>
-        <p id="settings-status" role="status"></p>
-      </div>
-      <details class="manage-history">
-        <summary>Manage history</summary>
-        <div class="undo-row">
-          <p id="manage-status" role="status"></p>
-          <button type="button" id="undo-delete" hidden>Undo</button>
-          <button type="button" id="clear-history" disabled>Clear history</button>
-        </div>
-        <ul id="manage-list"></ul>
-        <nav class="history-pages" aria-label="Manage history pages" hidden>
-          <button type="button" data-page-step="-1">Newer</button>
-          <button type="button" data-page-step="1">Older</button>
-        </nav>
-      </details>
-      <details class="manage-history" id="offline-reading">
-        <summary>Offline reading</summary>
-        <p class="muted">Chapters you read are saved on this device, so they open without a connection. Search, word details, cross-references and Session Notes still need one.</p>
-        <p id="offline-usage" class="muted"></p>
-        <div class="offline-download">
-          <label for="offline-book">Save for offline</label>
-          <select id="offline-book">
-            <option value="all">Whole Bible (about 35 MB)</option>
-          </select>
-          <button type="button" id="offline-download">Download</button>
-          <button type="button" id="offline-cancel" hidden>Cancel</button>
-        </div>
-        <div class="undo-row">
-          <p id="offline-status" role="status"></p>
-          <button type="button" id="offline-clear">Clear saved chapters</button>
-        </div>
-      </details>
+        </details>
+      </section>
       <details class="manage-history">
         <summary>Reading plan</summary>
         <p class="muted">Today’s reading shows when the reader is empty. Changing or stopping a plan clears its progress.</p>
@@ -513,15 +537,6 @@
           <button type="button" id="reading-plan-save">Save plan</button>
         </div>
         <p id="reading-plan-status" role="status"></p>
-      </details>
-      <details class="manage-history">
-        <summary>Highlights, bookmarks and notes</summary>
-        <p class="muted">Clearing history or cached passages keeps these. While the Session Notes access key is entered in this tab, they sync with the other devices that use it.</p>
-        <p id="annotation-sync" class="muted" role="status"></p>
-        <div class="undo-row">
-          <p id="annotation-status" role="status"></p>
-          <button type="button" id="clear-annotations" disabled>Clear highlights, bookmarks and notes</button>
-        </div>
       </details>
       <details class="settings-credits">
         <summary>Credits</summary>

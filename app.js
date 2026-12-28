@@ -223,10 +223,12 @@ const lookupMini = document.querySelector('#lookup-mini');
 const miniExpandBtn = document.querySelector('#mini-expand');
 const miniModeBadge = document.querySelector('#mini-mode-badge');
 const miniQuery = document.querySelector('#mini-query');
-const preferences = document.querySelector('#preferences');
-const preferenceControls = preferences.querySelectorAll('select, input[type="range"], input[type="checkbox"]');
-const themeOptions = preferences.querySelectorAll('input[name="theme"]');
-const selectionModeOptions = preferences.querySelectorAll('input[name="selectionMode"]');
+// Settings groups its options under Reading and Lookup; both groups hold saved preferences.
+const preferenceGroups = document.querySelectorAll('[data-preferences]');
+const preferenceControls = document.querySelectorAll(
+  '[data-preferences] select, [data-preferences] input[type="range"], [data-preferences] input[type="checkbox"]');
+const themeOptions = document.querySelectorAll('[data-preferences] input[name="theme"]');
+const selectionModeOptions = document.querySelectorAll('[data-preferences] input[name="selectionMode"]');
 const preferenceKey = 'scripture-reader-preferences';
 const root = document.documentElement;
 
@@ -321,8 +323,8 @@ function applyPreferences() {
     control.name, control.type === 'checkbox' ? control.checked : control.value,
   ]));
   clearPassages.hidden = !values.sermonMode;
-  const theme = preferences.querySelector('input[name="theme"]:checked').value;
-  selectionMode = preferences.querySelector('input[name="selectionMode"]:checked')?.value || 'prepend';
+  const theme = document.querySelector('[data-preferences] input[name="theme"]:checked').value;
+  selectionMode = document.querySelector('[data-preferences] input[name="selectionMode"]:checked')?.value || 'prepend';
   pickerBubbleScale = Number(values.pickerBubbleSize) / 100;
   root.dataset.theme = theme;
   root.style.setProperty('--verse-size', values.verseSize + 'px');
@@ -397,7 +399,7 @@ function savePreferences() {
 }
 
 syncClearReferences();
-preferences.addEventListener('input', savePreferences);
+for (const group of preferenceGroups) group.addEventListener('input', savePreferences);
 for (const button of viewModeButtons) {
   button.addEventListener('click', () => {
     const mode = button.dataset.viewMode;

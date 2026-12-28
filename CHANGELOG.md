@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Settings groups its options under Reading, Lookup and Data headings, with Reading plan and Credits at the end, and the text preview sits beside the size and font controls on wider screens. Saved preferences are unchanged. (#17)
 - New Testament verses that the Greek edition leaves out, such as John 7:53–8:11, now say "Not in this Greek edition." instead of "Text unavailable.", on the web and iOS. Acts 19:41 says it is part of verse 40 in that edition. (#5)
 - Text search keeps verse positions in typed arrays instead of one object per verse, so the server uses far less memory as translations are searched: on a database of the same size, 61 MB instead of 123 MB after searching four translations. The cross-language `AND NOT` check no longer loads the whole NASB text at once. (#12)
 - The server checks the cross-language index against the Bible database in the background at startup, so the first Cross search no longer waits for the whole database to be hashed. The hash reads smaller chunks, so other requests pause for about 2 ms at a time instead of about 8 ms. (#13)
