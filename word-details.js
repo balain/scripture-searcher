@@ -189,7 +189,7 @@ function createWordLookup(db, books) {
     if (!token) return { ...result, matched: false };
 
     const { surface, lemma, strong, translit, morph } = token;
-    const gloss = interlinearGloss(corpus, ...location.slice(0, 3), token) ?? token.gloss;
+    const gloss = interlinearGloss(token) ?? token.gloss;
     return {
       ...result, matched: true, surface, lemma, strong, translit, gloss, morph,
       definitions: definitions(token, editions[corpus].lexiconLanguage),
@@ -229,7 +229,7 @@ function createWordLookup(db, books) {
           lemma: token?.lemma || null,
           grammar: grammar?.short ?? null,
           grammarFull: grammar?.full ?? null,
-          english: interlinearGloss(corpus, bookId, chapter, verse, token),
+          english: interlinearGloss(token),
         };
       }) };
     });

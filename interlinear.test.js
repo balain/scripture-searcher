@@ -77,8 +77,8 @@ test('grammar uses attributes from each corpus and leaves absent fields empty', 
   assert.equal(renderGrammar('GNT', '--------'), null);
   assert.equal(greekLexicalPart('λόγος', [{ lemma: 'λόγος', morph: 'G:N-M' }]), 'noun');
   assert.equal(greekLexicalPart('εἰμί', [{ lemma: 'εἶμι', morph: 'G:V' }]), undefined);
-  assert.equal(interlinearGloss('GNT', 43, 1, 1, { wordNum: 3, surface: 'ἦν', lemma: 'εἰμί', strong: 'G7063', gloss: 'to come' }), 'was');
-  assert.equal(interlinearGloss('WLC', 1, 1, 1, { gloss: '-' }), null);
+  assert.equal(interlinearGloss({ gloss: ' to be ' }), 'to be');
+  assert.equal(interlinearGloss({ gloss: '-' }), null);
 });
 
 test('reviewed NAS95 groups round trip with UTF-16 spans and reject stale data', async (context) => {

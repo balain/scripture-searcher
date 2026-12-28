@@ -28,6 +28,7 @@ It runs as a web app (installable as a PWA, with offline reading) served by a si
 git clone https://github.com/balain/awsu7.git
 cd awsu7
 mkdir -p data && cp /path/to/bcv.db data/bcv.db
+node scripts/check-database.js   # optional: looks for known text and tagging problems
 node build-cross-index.js   # optional: enables Cross-language search
 node server.js
 ```
@@ -103,6 +104,7 @@ The tests use Node's built-in test runner and need neither the database nor any 
 | `*.test.js` | Tests, one per module |
 | `server.js` | HTTP server and API |
 | `build-cross-index.js` | Builds the cross-language search index |
+| `scripts/check-database.js`, `scripts/repair-database.js` | Check the Bible database, and write a corrected copy |
 | `scripts/` | Maintenance scripts |
 | `docs/` | Specifications and design notes |
 | `ios/` | SwiftUI client |
