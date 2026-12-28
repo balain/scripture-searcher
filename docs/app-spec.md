@@ -38,15 +38,20 @@ Readers choose one or more English translations in Settings, or with the toolbar
 
 The sticky toolbar contains a compact multiline field, **Look up**, **Show original / Hide original**, **History**, and **Settings**. The field starts one line tall and accepts up to 2,000 characters. **Enter** submits, **Shift+Enter** inserts a line, and **Look up** submits by mouse or touch. The phone keyboard is prompted to show a **Go** action. The Enter handler respects in-progress input method composition.
 
-Every reference requires a book and chapter. Book names and supported abbreviations are case-insensitive. The parser recognizes exact names and aliases, plus unambiguous prefixes of at least two characters. Spacing and periods in book names are ignored. Numbered books accept Arabic, Roman, and spelled-out ordinal prefixes.
+Every reference starts with a book. A book name alone opens its first chapter. Book names and supported abbreviations are case-insensitive. The parser recognizes exact names and aliases, plus unambiguous prefixes of at least two characters. Spacing and periods in book names are ignored. Numbered books accept Arabic, Roman, and spelled-out ordinal prefixes.
 
 | Input | Result |
 | --- | --- |
 | `John 3` or `Jn. 3` | The full third chapter of John |
 | `John 3:` | The full third chapter of John |
-| `John 3:16` | One verse |
+| `John` | The first chapter of John |
+| `John 3:16`, `John 3.16`, `John 3 16` or `John 3v16` | One verse |
+| `John 3:16a` | The whole verse. Letters `a` to `e` after a verse number are ignored |
+| `John 3:16f` | That verse and the next, shown as `John 3:16-17` |
+| `John 3:16ff` | That verse to the end of the chapter |
+| `Jude 3` | Verse 3, because Jude has one chapter. `Jude 1` is the whole chapter |
 | `John 3:16–18` | An inclusive verse range |
-| `Rom 8:1, 28` | Two nonconsecutive verses in the same chapter |
+| `Rom 8:1, 28`, `Rom 8:1 and 28` or `Rom 8:1 & 28` | Two nonconsecutive verses in the same chapter |
 | `John 3:35–4:2` | An inclusive range that crosses chapters within one book |
 | `II Tim. 3:16` | 2 Timothy 3:16 |
 | `John 3; Gen 1:1–3` | Two results in input order |
@@ -54,7 +59,7 @@ Every reference requires a book and chapter. Book names and supported abbreviati
 | `:18–21`, `:18`, `v20` or `vv 20–22` | Verses in the book and chapter of the last reference looked up, so `:18–21` after `John 3:16` is `John 3:18–21` |
 | `ch 4` or `4:1` | A chapter or verse in the book of the last reference looked up |
 
-Semicolons and line breaks separate references. A comma followed by another book separates references, while commas within a verse list separate verse selections. A subsequent item in a verse list may specify another chapter of the same book. Shorthand uses the last reference before it, in the same submission or an earlier one, or the last chapter opened with ‹ or ›. With no earlier reference, it fails with "Enter a book and chapter first." and the other references still load. History and the URL store the full reference, not the shorthand. **Clear passages** and the empty reader (`/`) forget the last reference. Ranges that cross books can be entered as separate references. Enter chapter 1 explicitly for one-chapter books, such as `Jude 1:3`.
+Semicolons and line breaks separate references. A comma followed by another book separates references, while commas within a verse list separate verse selections. A subsequent item in a verse list may specify another chapter of the same book. Shorthand uses the last reference before it, in the same submission or an earlier one, or the last chapter opened with ‹ or ›. With no earlier reference, it fails with "Enter a book and chapter first." and the other references still load. History and the URL store the full reference, not the shorthand. **Clear passages** and the empty reader (`/`) forget the last reference. Ranges that cross books can be entered as separate references. In the five one-chapter books (Obadiah, Philemon, 2 John, 3 John and Jude), numbers are verses, apart from `1` alone, which is the chapter. `Jude 1:3` works too.
 
 The app normalizes each reference to a full book name and numeric chapter and verse labels. It skips duplicate normalized references within a submission. Verses in a result appear in chapter and verse order, with overlapping ranges displayed once. Each result or error appears in submission order.
 

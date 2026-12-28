@@ -27,7 +27,7 @@ enum Books {
         ("EZR", "Ezra", 10, "ezr"), ("NEH", "Nehemiah", 13, "ne"),
         ("EST", "Esther", 10, "esth"), ("JOB", "Job", 42, "jb"),
         ("PSA", "Psalms", 150, "ps pss psalm"), ("PRO", "Proverbs", 31, "pr prov prv"),
-        ("ECC", "Ecclesiastes", 12, "ec eccl qoh qoheleth"), ("SNG", "Song of Solomon", 8, "song sos cant canticles songofsongs"),
+        ("ECC", "Ecclesiastes", 12, "ec eccl qoh qoheleth"), ("SNG", "Song of Solomon", 8, "song songs sos cant canticles songofsongs"),
         ("ISA", "Isaiah", 66, "is"), ("JER", "Jeremiah", 52, "je jr"),
         ("LAM", "Lamentations", 5, "la"), ("EZK", "Ezekiel", 48, "ez ezek"),
         ("DAN", "Daniel", 12, "da dn"), ("HOS", "Hosea", 14, "ho"),
@@ -44,10 +44,10 @@ enum Books {
         ("PHP", "Philippians", 4, "phil phlp"), ("COL", "Colossians", 4, "co"),
         ("1TH", "1 Thessalonians", 5, "1thess 1thes"), ("2TH", "2 Thessalonians", 3, "2thess 2thes"),
         ("1TI", "1 Timothy", 6, "1tim 1tm"), ("2TI", "2 Timothy", 4, "2tim 2tm"), ("TIT", "Titus", 3, "ti"),
-        ("PHM", "Philemon", 1, "phile philem pm"), ("HEB", "Hebrews", 13, "he"),
+        ("PHM", "Philemon", 1, "phile philem phlm pm"), ("HEB", "Hebrews", 13, "he"),
         ("JAS", "James", 5, "jam jm"), ("1PE", "1 Peter", 5, "1pet 1pt"), ("2PE", "2 Peter", 3, "2pet 2pt"),
         ("1JN", "1 John", 5, "1jhn 1joh"), ("2JN", "2 John", 1, "2jhn 2joh"), ("3JN", "3 John", 1, "3jhn 3joh"),
-        ("JUD", "Jude", 1, "jd"), ("REV", "Revelation", 22, "re rv apocalypse"),
+        ("JUD", "Jude", 1, "jd"), ("REV", "Revelation", 22, "re rv revelations apocalypse"),
     ]
 
     /// Short labels used by the passage picker and written into the entry field.

@@ -286,7 +286,8 @@ final class NotesModel {
 
     var filteredSessions: [NoteSession] {
         let search = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let scripture = search.isEmpty ? nil : try? ReferenceParser.parse(search)
+        // A name alone, such as "John" or "James", is more likely a teacher or a word than a chapter.
+        let scripture = search.contains(where: \.isNumber) ? try? ReferenceParser.parse(search) : nil
         let fromText = from.map { Self.isoDate.string(from: $0) }
         let throughText = through.map { Self.isoDate.string(from: $0) }
         return sessions.filter { session in

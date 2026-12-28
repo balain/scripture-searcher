@@ -318,7 +318,8 @@ export function initSessionNotes({ results, parseReference, splitReferences, ope
   function renderArchive() {
     const search = query.value.trim().toLowerCase();
     let scripture;
-    if (search) {
+    // A name alone, such as "John" or "James", is more likely a teacher or a word than a chapter.
+    if (/\d/.test(search)) {
       try {
         scripture = parseReference(search);
       } catch {
