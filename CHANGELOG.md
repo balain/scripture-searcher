@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Look up references the way people write them, on the web and iOS: `Jude 3`, `John`, `John 3.16`, `John 3 16`, `John 3v16`, `John 3:16a`, `John 3:16f`, `John 3:16ff`, `Rom 8:1 and 28`, and `Acts 2:38 & 41`.
+
 ### Fixed
 
 - Chapters saved for offline reading now stay on the device when the app is updated. They are cleared only when the Scripture data or chapter format changes. The first update to this version still clears them once.
