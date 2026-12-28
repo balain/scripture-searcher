@@ -19,6 +19,7 @@ function createCrossReferenceLookup(db, verseCounts, verseQuery, translations = 
     FROM cross_refs
     WHERE source_book_id = ? AND source_chapter = ? AND source_verse BETWEEN ? AND ?
     GROUP BY sourceVerse, bookId, chapter, startVerse, endVerse
+    HAVING COALESCE(MAX(votes), 0) >= 0
     ORDER BY sourceVerse, MAX(votes) DESC, bookId, chapter, startVerse, endVerse
   `);
 

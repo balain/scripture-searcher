@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Cross-references leave out links that OpenBible.info users voted down (negative votes), in the list, the book chart and the verse counts. Links with zero votes stay. Chapters saved for offline reading are refreshed once so their counts match. (#7)
 - The minimum Node.js version is now 22.16. Earlier versions of `node:sqlite` have no FTS5, so Text and Cross search fail on them. (#18)
 
 ### Fixed

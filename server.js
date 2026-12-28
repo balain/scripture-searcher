@@ -105,7 +105,7 @@ const serverSources = Object.keys(require.cache).filter((file) => file.startsWit
 let assets, dataTag;
 // Raise this when chapter or interlinear responses change for the same Scripture data, in shape or
 // in content. Browsers then drop the chapters they saved in the old format.
-const chapterFormat = 1;
+const chapterFormat = 2;
 function refreshReader() {
   const editions = store?.list() ?? [];
   imported.clear();
