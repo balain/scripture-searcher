@@ -8,6 +8,7 @@ import {
   books, oldTestamentBookCount, splitReferences, parseReference, referenceLabel, expandShorthand,
 } from './reference-parser.js';
 import { normalizeQuery, historyQuery, historyText } from './history.js';
+import { migratePreferences, preferenceVersion } from './preference-migration.js';
 import {
   pickerState, updatePickerUI, syncVerseWheelVisuals, closePicker, initPicker,
 } from './picker.js';
@@ -344,14 +345,14 @@ function applyPreferences() {
   }
   refreshInterlinear();
   return {
-    ...values, theme, selectionMode, showOriginal, showInterlinear, interlinearMode,
+    ...values, preferenceVersion, theme, selectionMode, showOriginal, showInterlinear, interlinearMode,
     translationOrder: translationChoice.order, translations: translationChoice.selected,
   };
 }
 
 function restorePreferences() {
   try {
-    const saved = JSON.parse(localStorage.getItem(preferenceKey)) ?? {};
+    const saved = migratePreferences(JSON.parse(localStorage.getItem(preferenceKey)) ?? {});
     showOriginal = saved.showOriginal !== false;
     showInterlinear = saved.showInterlinear === true;
     interlinearMode = alignmentRelease && saved.interlinearMode === 'nas95' ? 'nas95' : 'gloss';

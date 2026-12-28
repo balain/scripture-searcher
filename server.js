@@ -140,6 +140,7 @@ function refreshReader() {
     ['/passage-expansion.js', [readFileSync(join(__dirname, 'passage-expansion.js')), 'text/javascript']],
     ['/reference-parser.js', [readFileSync(join(__dirname, 'reference-parser.js')), 'text/javascript']],
     ['/history.js', [readFileSync(join(__dirname, 'history.js')), 'text/javascript']],
+    ['/preference-migration.js', [readFileSync(join(__dirname, 'preference-migration.js')), 'text/javascript']],
     ['/picker-geometry.js', [readFileSync(join(__dirname, 'picker-geometry.js')), 'text/javascript']],
     ['/picker.js', [readFileSync(join(__dirname, 'picker.js')), 'text/javascript']],
     ['/interlinear-view.js', [readFileSync(join(__dirname, 'interlinear-view.js')), 'text/javascript']],

@@ -11,7 +11,7 @@
   --tint: light-dark(#e7efe8, #2b3d32);
   --hover: light-dark(#dbe9df, #354a3e);
   --error: light-dark(#8e3125, #ffb4a6);
-  --verse-size: 12px;
+  --verse-size: 18px;
   --verse-spacing: 16px;
   --picker-bubble-scale: 1;
   --english-font: system-ui, sans-serif;

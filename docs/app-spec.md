@@ -128,7 +128,7 @@ Changes apply immediately and persist per browser and origin. The Settings previ
 | Preference | Values | Default |
 | --- | --- | --- |
 | Theme | System, Light, Dark radio buttons. System follows the device color scheme. | System |
-| Passage font size | 10–48 px in 1 px steps for the English text. Original-language text uses 115% of this size. | 12 px |
+| Passage font size | 10–48 px in 1 px steps for the English text. Original-language text uses 115% of this size. | 18 px |
 | Space between verses | 0–32 px in 1 px steps. Spacing between English and original text within a verse is independent. | 16 px |
 | Navigator bubble size | 80–150% in 10% steps. Changes the book, chapter, and verse tiles and the options on the selection wheels. The picker uses the grid when a wheel cannot fit. | 100% |
 | English font | System sans-serif, Georgia, Arial, Times New Roman | System sans-serif |
@@ -191,7 +191,7 @@ The worker's chapter cache and the IndexedDB passage cache are separate. A looku
 | Storage | Name | Contents |
 | --- | --- | --- |
 | localStorage | `readingPlan` | `{id, start, done}`: the reading plan, its start date (`YYYY-MM-DD`) and the zero-based days marked done |
-| localStorage | `scripture-reader-preferences` | Theme, font size, verse spacing, three font choices, navigator bubble size, picker selection, startup History setting, original-text visibility, and interlinear preferences |
+| localStorage | `scripture-reader-preferences` | Theme, font size, verse spacing, three font choices, navigator bubble size, picker selection, startup History setting, original-text visibility, interlinear preferences, and a `preferenceVersion`. `preference-migration.js` upgrades older records: a saved 12 px passage size from before version 2 was the old default, so it gives way to 18 px. |
 | IndexedDB | `scripture-reader`, schema version 5 | `history`, `passages` and `annotations` stores |
 | `history` store | Key path `label` | `{label, requested}` records, indexed by request timestamp |
 | `passages` store | Key is the normalized reference label | Arrays in the chapter API's verse format, trimmed to each requested passage |
