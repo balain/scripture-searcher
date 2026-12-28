@@ -10,6 +10,7 @@ import {
 import { normalizeQuery, historyQuery, historyText } from './history.js';
 import { migratePreferences, preferenceVersion } from './preference-migration.js';
 import { databaseName, databaseVersion, upgradeDatabase } from './reader-database.js';
+import { element, plural, verseLabel } from './page-helpers.js';
 import {
   pickerState, updatePickerUI, syncVerseWheelVisuals, closePicker, initPicker,
 } from './picker.js';
@@ -563,13 +564,6 @@ function historyPage() {
   });
 }
 
-function element(tag, content, className) {
-  const node = document.createElement(tag);
-  if (content !== undefined) node.textContent = content;
-  if (className) node.className = className;
-  return node;
-}
-
 function setControls() {
   if (!busy && urlPending) {
     queueMicrotask(() => {
@@ -690,10 +684,6 @@ function appendMarkedText(node, text, searchRanges, differenceRanges) {
     }
     node.append(part);
   }
-}
-
-function verseLabel(bookId, chapter, start, end = start) {
-  return books[bookId - 1][1] + ' ' + chapter + ':' + start + (end > start ? '–' + end : '');
 }
 
 function searchWordOffsets(match, display) {
@@ -1050,7 +1040,6 @@ function renderPassage(reference, verses, {
 
 const passageExpansions = new WeakMap();
 const verseRef = (bookId, chapter, number) => [bookId, chapter, number].join(':');
-const plural = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
 
 async function attachPassageExpansion(passage, reference) {
   if (reference.spans.some((span) => span.end === null)) return;
@@ -1876,16 +1865,16 @@ export {
   pickerWholeChapterBtn, pickerCommitBtn, pickerCloseBtn, pickerStepButtons, pickerBooksGrid,
   pickerChaptersGrid, pickerVersesGrid, pickerBooksCol, pickerChaptersCol, pickerVersesCol,
   chapterWheel, busy, selectionMode, pickerBubbleScale, entryMode, selectionModeVerb,
-  syncClearReferences, setEntryMode, setToolbarCollapsed, element, setControls, runLookup,
+  syncClearReferences, setEntryMode, setToolbarCollapsed, setControls, runLookup,
   wordLanguages, wordPattern, results, viewModeButtons, interlinearEnglish, interlinearStatus,
   alignmentRelease, showOriginal, showInterlinear, interlinearMode, originalLines,
   interlinearChapters, alignmentTriggers, restorePreferences, nasbOnScreen, passageTranslations,
   primaryTranslation, dictionaryNames, loadPassage, wordDialog, wordForm, wordContext, wordStatus,
   wordDetails, wordOccurrences, wordOccurrencesContext, wordOccurrencesStatus,
   wordOccurrencesTable, occurrenceResults, occurrenceResultsContext, occurrenceResultsStatus,
-  occurrenceResultsList, occurrenceResultsPages, verseLabel, englishTexts, showOccurrences,
+  occurrenceResultsList, occurrenceResultsPages, englishTexts, showOccurrences,
   translationInfo, searchPages, backToSearch, backToCrossReferences, status, passagesHeading,
   crossReferencePanel, miniQuery, setBusy, syncMiniBar, refreshEnglish, renderPassage,
-  focusReader, plural, submit, historyDialog, db, requestResult, write, pastSearches,
+  focusReader, submit, historyDialog, db, requestResult, write, pastSearches,
   refreshHistory, runHistoryEntry,
 };

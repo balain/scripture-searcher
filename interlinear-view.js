@@ -2,9 +2,10 @@
 import {
   wordLanguages, wordPattern, results, viewModeButtons, interlinearEnglish, interlinearStatus,
   alignmentRelease, showOriginal, showInterlinear, interlinearMode, originalLines,
-  interlinearChapters, alignmentTriggers, restorePreferences, element, nasbOnScreen,
+  interlinearChapters, alignmentTriggers, restorePreferences, nasbOnScreen,
   passageTranslations,
 } from './app.js';
+import { element } from './page-helpers.js';
 import { missingGreekMessage } from './greek-omissions.js';
 
 let interlinearRefresh = 0;

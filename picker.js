@@ -10,8 +10,9 @@ import {
   pickerWholeChapterBtn, pickerCommitBtn, pickerCloseBtn, pickerStepButtons, pickerBooksGrid,
   pickerChaptersGrid, pickerVersesGrid, pickerBooksCol, pickerChaptersCol, pickerVersesCol,
   chapterWheel, busy, selectionMode, pickerBubbleScale, entryMode, selectionModeVerb,
-  syncClearReferences, setEntryMode, setToolbarCollapsed, element, setControls, runLookup,
+  syncClearReferences, setEntryMode, setToolbarCollapsed, setControls, runLookup,
 } from './app.js';
+import { element } from './page-helpers.js';
 
 const textareaBookLabels = [
   'Gen', 'Ex', 'Lev', 'Num', 'Dt', 'Jos',

@@ -218,6 +218,7 @@ Upgrading from cache version 1 drops legacy Berean Standard Bible passage conten
 | --- | --- |
 | [`index.html`](../index.html) | Page structure, toolbar, reader, dialogs, and setting controls |
 | [`app.js`](../app.js) | Chapter retrieval, rendering, lookups and searches, preferences, URL state, and browser history/cache. It loads the browser modules below. |
+| [`page-helpers.js`](../page-helpers.js) | Small page helpers (`element`, `plural`, `verseLabel`) shared by `app.js` and the view modules without importing `app.js`. `module-imports.test.js` checks that every browser module's imports exist |
 | [`reference-parser.js`](../reference-parser.js) and [`reference-cases.json`](../reference-cases.json) | Book list, reference parsing and shorthand; shared parser examples for the tests |
 | [`history.js`](../history.js) and [`past-searches.js`](../past-searches.js) | History entry helpers and the past-entries dropdown |
 | [`picker.js`](../picker.js) and [`picker-geometry.js`](../picker-geometry.js) | The passage picker and its wheel layout math |

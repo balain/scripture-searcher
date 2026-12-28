@@ -5,8 +5,9 @@ import {
   results, wordDialog, wordForm, wordContext, wordStatus, wordDetails, wordOccurrences,
   wordOccurrencesContext, wordOccurrencesStatus, wordOccurrencesTable, occurrenceResults,
   occurrenceResultsContext, occurrenceResultsStatus, occurrenceResultsList,
-  occurrenceResultsPages, busy, element, verseLabel, englishTexts, showOccurrences,
+  occurrenceResultsPages, busy, englishTexts, showOccurrences,
 } from './app.js';
+import { element, verseLabel } from './page-helpers.js';
 
 let wordRequest;
 let usageRequest;

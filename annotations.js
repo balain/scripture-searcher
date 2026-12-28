@@ -1,7 +1,8 @@
 import {
   form, input, submit, status, results, historyDialog, db, busy, syncClearReferences,
-  setEntryMode, requestResult, write, element, plural,
+  setEntryMode, requestResult, write,
 } from './app.js';
+import { element, plural } from './page-helpers.js';
 
 // Highlights, bookmarks and notes belong to a verse, wherever it appears. They live in their own
 // IndexedDB store, keyed `book:chapter:verse`, and are kept in memory for rendering.
