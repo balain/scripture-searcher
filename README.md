@@ -19,7 +19,7 @@ It runs as a web app (installable as a PWA, with offline reading) served by a si
 
 ## Requirements
 
-- **Node.js 22.13 or later**, for the built-in `node:sqlite` module. There are no npm dependencies and no build step.
+- **Node.js 22.16 or later**, for the built-in `node:sqlite` module with full-text search (FTS5). There are no npm dependencies and no build step.
 - **The Bible database, `data/bcv.db`** (about 359 MiB). It is not in this repository because it holds licensed texts. Provision it separately. The expected schema is in the [SQLite contract](docs/app-spec.md#sqlite-contract).
 
 ## Quick start

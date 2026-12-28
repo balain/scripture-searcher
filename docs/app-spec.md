@@ -294,7 +294,7 @@ Word responses provide `form`, `reference`, `edition`, `language`, and `matched`
 
 ## Running and operating the app
 
-The target host is an AWS Lightsail instance with 1 GB RAM, 2 vCPUs, and a 40 GB SSD. The supplied database occupies approximately 359 MiB. Use Node.js 22.13 or later for the built-in SQLite module. No npm installation or build step is required.
+The target host is an AWS Lightsail instance with 1 GB RAM, 2 vCPUs, and a 40 GB SSD. The supplied database occupies approximately 359 MiB. Use Node.js 22.16 or later for the built-in SQLite module. Earlier versions lack the FTS5 full-text search that Text and Cross search need. No npm installation or build step is required.
 
 ```sh
 node server.js
@@ -332,7 +332,7 @@ On the local development SSD, the generated index was 140 MiB. The first request
 
 The process loads static assets at startup. Restart it after updating the app files or replacing the database. The browser retains its preferences, history, and cached results across a server restart. Ask users to clear affected cache entries if the dataset changes without a corresponding cache migration.
 
-Run the tests with `npm test` (or `node --test`). They need no database or npm packages. GitHub Actions runs them on every push to `main` and every pull request.
+Run the tests with `npm test` (or `node --test`). They need no database or npm packages. GitHub Actions runs them on every push to `main` and every pull request, on Node.js 22.16 and 24 (`.github/workflows/test.yml`).
 
 For a startup check, request `/` and `/api/chapters/1/1` on the listener. If startup fails, check Node's SQLite support, the database path and file permissions, and the expected schema.
 

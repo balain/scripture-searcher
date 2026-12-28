@@ -4,7 +4,7 @@ Thanks for helping. This guide covers setting up, the project's conventions, and
 
 ## Getting set up
 
-1. Install Node.js 22.13 or later. There is nothing to `npm install`.
+1. Install Node.js 22.16 or later. Earlier versions of `node:sqlite` lack full-text search (FTS5). There is nothing to `npm install`.
 2. Get a copy of the Bible database and put it at `data/bcv.db`, or point `BIBLE_DB_PATH` at it. The repository doesn't include it because it holds licensed texts. You need it to run the server, but not to run the tests.
 3. Start the server with `node server.js` and open <http://127.0.0.1:3000>.
 

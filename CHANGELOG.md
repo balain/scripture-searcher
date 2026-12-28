@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Actions runs the tests on every push to `main` and every pull request, on Node.js 22.16 and 24. (#18)
+
+### Changed
+
+- The minimum Node.js version is now 22.16. Earlier versions of `node:sqlite` have no FTS5, so Text and Cross search fail on them. (#18)
+
 ## [1.0.1] - 2026-12-28
 
 ### Added
