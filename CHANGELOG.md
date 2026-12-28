@@ -4,7 +4,12 @@
 
 ### Added
 
+- `scripts/check-database.js` finds text and tagging problems in the Bible database, and `scripts/repair-database.js` writes a corrected copy. The repair gives look-alike Greek words the right definition, restores the vowel points of each Hebrew verse's first word, and lines up the Greek of 2 Corinthians 13:12–14 and Revelation 12:18–13:1 with English.
 - Look up references the way people write them, on the web and iOS: `Jude 3`, `John`, `John 3.16`, `John 3 16`, `John 3v16`, `John 3:16a`, `John 3:16f`, `John 3:16ff`, `Rom 8:1 and 28`, and `Acts 2:38 & 41`.
+
+### Changed
+
+- John 1:1 no longer has a built-in gloss correction. Repair the Bible database before updating, or its three uses of ἦν show "to come".
 
 ### Fixed
 

@@ -218,6 +218,7 @@ Upgrading from cache version 1 drops legacy Berean Standard Bible passage conten
 | [`text-search.js`](../text-search.js) | Text query parsing, edition-specific full-text search, paging, and highlights |
 | [`cross-query.js`](../cross-query.js) and [`cross-search.js`](../cross-search.js) | Cross-language parsing, original-language normalization, positional matching, coverage, and result assembly |
 | [`build-cross-index.js`](../build-cross-index.js) and [`cross-index.js`](../cross-index.js) | Build and read the cross-language SQLite sidecar |
+| [`scripts/check-database.js`](../scripts/check-database.js) and [`scripts/repair-database.js`](../scripts/repair-database.js) | Check the Bible database, and write a corrected copy of it |
 | [`word-details.js`](../word-details.js) | Aligns displayed words with tagged tokens and retrieves definitions and edition-specific usage |
 | `data/bcv.db` | Supplied Bible dataset, provisioned separately from the Git checkout |
 
@@ -230,6 +231,7 @@ The app uses plain HTML, CSS, and JavaScript and a single Node.js HTTP process. 
 | `book_meta` | `id`, `chapters`, `testament` |
 | `verses` | `translation`, `book_id`, `chapter`, `verse`, `text` |
 | `verses_fts` | Full-text index of `verses.text`, used for NASB search |
+| `versification_map` | Source verses whose number differs from the English one, used only by `scripts/repair-database.js` |
 | `cross_refs` | Source and target verse coordinates, optional end verse, dataset votes, and dataset identifier |
 | `tokens` | `corpus`, `book_id`, `chapter`, `verse`, `word_num`, `surface`, `lemma`, `strong`, `translit`, `gloss`, `morph` |
 | `study_entries`, `study_strongs`, `study_sources` | Dictionary definitions, Strong’s links, and source credits |
@@ -237,7 +239,7 @@ The app uses plain HTML, CSS, and JavaScript and a single Node.js HTTP process. 
 
 Book IDs follow the canonical order in the client, from Genesis (1) to Revelation (66). Old Testament IDs are 1–39. `verses` supplies the `NASB`, `Heb`, and `GNT` translations. The LXX is reconstructed by joining nonempty `surface` values with spaces in `word_num` order for the `LXX` corpus. Punctuation follows what is present in those token surfaces.
 
-The app uses the tokens' already-aligned `book_id`, `chapter`, and `verse` fields to pair the LXX with NASB. Source numbering stays in the database. For example, the LXX tokens aligned with English Psalm 51:1 come from the start of LXX Psalm 50. A replacement database must preserve the book IDs, translation and corpus names, and chapter and verse alignment.
+The app uses the tokens' already-aligned `book_id`, `chapter`, and `verse` fields to pair the LXX with NASB. Source numbering stays in the database. For example, the LXX tokens aligned with English Psalm 51:1 come from the start of LXX Psalm 50. A replacement database must preserve the book IDs, translation and corpus names, and chapter and verse alignment. `verses` and `tokens` must agree: each displayed Hebrew and Greek word needs a tagged word in the same verse, with its vowel points and the dictionary entry that matches its lemma.
 
 ### HTTP contract
 
@@ -299,6 +301,24 @@ node server.js
 ```
 
 The server defaults to `http://127.0.0.1:3000` and reads `data/bcv.db` relative to the source directory. Set `PORT` to change the port and `BIBLE_DB_PATH` to point to a different readable copy of the database. For remote access, route requests through the host's reverse proxy to the loopback listener. Provision the database separately on the instance's local SSD. Git ignores `data/bcv.db*`.
+
+Check a database before you use it:
+
+```sh
+node scripts/check-database.js data/bcv.db
+```
+
+The check only reads. It takes a few seconds on a local disk and exits with status 1 if it finds a problem. It looks for missing tables, books, translations, and tagged texts, Greek words tagged with a look-alike dictionary entry (such as νομός, "abode", for νόμος, "law"), Hebrew words without vowel points, displayed words with no word details, and unexpected missing or empty verses. Verses the editions leave out on purpose, such as John 5:4 in Greek, are listed in the script.
+
+`scripts/repair-database.js` writes a corrected copy when the check finds wrong Greek entries, unpointed Hebrew, or Greek verses under their own numbering (2 Corinthians 13:12–14 and Revelation 12:18). It never changes its source, and writes nothing if problems remain. To replace the database, stop the server, then run:
+
+```sh
+node scripts/repair-database.js data/bcv.db data/bcv.db.new
+mv data/bcv.db data/bcv.db.old && mv data/bcv.db.new data/bcv.db
+node build-cross-index.js
+```
+
+Start the server again afterwards. The cross-language index has to match the database, so rebuild it each time. The repair moves tagged words in 2 Corinthians 13, so rebuild a NAS95 alignment index too if you use one.
 
 Build the cross-language sidecar after provisioning or replacing the database.
 

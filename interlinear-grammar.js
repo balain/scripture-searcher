@@ -184,14 +184,8 @@ function greekLexicalPart(lemma, entries) {
   if (parts.size === 1) return parts.values().next().value;
 }
 
-function interlinearGloss(corpus, bookId, chapter, verse, token) {
+function interlinearGloss(token) {
   const gloss = token?.gloss?.trim();
-  // John 1:1 tags εἰμί with the lexical entry for εἶμι at these three positions.
-  if (corpus === 'GNT' && bookId === 43 && chapter === 1 && verse === 1 &&
-      [3, 9, 15].includes(token?.wordNum) && token.surface?.normalize('NFC') === 'ἦν' &&
-      token.lemma?.normalize('NFC') === 'εἰμί' && token.strong === 'G7063' && gloss === 'to come') {
-    return 'was';
-  }
   return gloss && gloss !== '-' ? gloss : null;
 }
 
