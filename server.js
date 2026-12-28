@@ -486,4 +486,7 @@ if (vpn) {
 }
 http.createServer(handleRequest).listen(port, '127.0.0.1', () => {
   console.log('listening on http://127.0.0.1:' + port);
+  // Check the cross-language index now, so the first Cross search doesn't wait for the
+  // full-file hash. A failed check is retried on the next Cross search, which returns 503.
+  loadCrossSearch().catch((error) => console.error('Cross-language search unavailable:', error.message));
 });
