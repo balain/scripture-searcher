@@ -9,6 +9,7 @@ import {
 } from './reference-parser.js';
 import { normalizeQuery, historyQuery, historyText } from './history.js';
 import { migratePreferences, preferenceVersion } from './preference-migration.js';
+import { databaseName, databaseVersion, upgradeDatabase } from './reader-database.js';
 import {
   pickerState, updatePickerUI, syncVerseWheelVisuals, closePicker, initPicker,
 } from './picker.js';
@@ -196,8 +197,6 @@ const sermonMode = document.querySelector('#sermon-mode');
 const clearPassages = document.querySelector('#clear-passages');
 const historyList = document.querySelector('#history-list');
 const historyStatus = document.querySelector('#history-status');
-const clearSelected = document.querySelector('#clear-selected');
-const clearAll = document.querySelector('#clear-all');
 const historyPages = document.querySelectorAll('.history-pages');
 const historyDialog = document.querySelector('#history-dialog');
 const settingsDialog = document.querySelector('#settings-dialog');
@@ -229,7 +228,6 @@ const preferenceControls = preferences.querySelectorAll('select, input[type="ran
 const themeOptions = preferences.querySelectorAll('input[name="theme"]');
 const selectionModeOptions = preferences.querySelectorAll('input[name="selectionMode"]');
 const preferenceKey = 'scripture-reader-preferences';
-const datasetKey = 'scripture-reader-dataset';
 const root = document.documentElement;
 
 const pageSize = 25;
@@ -487,21 +485,9 @@ new ResizeObserver(updateLookupHeight).observe(lookupBar);
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('scripture-reader', 5);
+    const request = indexedDB.open(databaseName, databaseVersion);
     let blocked = false;
-    request.onupgradeneeded = ({ oldVersion }) => {
-      const database = request.result;
-      if (oldVersion === 0) {
-        const history = database.createObjectStore('history', { keyPath: 'label' });
-        history.createIndex('requested', 'requested');
-        database.createObjectStore('passages');
-      } else if (oldVersion < 4) {
-        // Older caches hold only NASB text (or BSB, or lack the Septuagint). Keep the references in history.
-        request.transaction.objectStore('passages').clear();
-      }
-      // Highlights and bookmarks, keyed by `book:chapter:verse`. Clearing history or the cache leaves them.
-      if (oldVersion < 5) database.createObjectStore('annotations', { keyPath: 'ref' });
-    };
+    request.onupgradeneeded = ({ oldVersion }) => upgradeDatabase(request.result, oldVersion);
     request.onblocked = () => {
       blocked = true;
       reject(new Error('Close other Scripture Reader tabs and reload to update the cache.'));
@@ -553,14 +539,11 @@ async function rememberSearch(mode, query, book) {
 }
 
 function historyPage() {
-  const tx = db.transaction(['history', 'passages']);
-  const cache = tx.objectStore('passages');
-  const request = tx.objectStore('history').index('requested').openCursor(null, 'prev');
+  const request = db.transaction('history').objectStore('history').index('requested').openCursor(null, 'prev');
   const entries = [];
   let skip = page * pageSize;
   return new Promise((resolve, reject) => {
     request.onerror = () => reject(request.error);
-    tx.onabort = () => reject(tx.error);
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor || entries.length > pageSize) {
@@ -572,17 +555,8 @@ function historyPage() {
         skip = 0;
         return;
       }
-      const entry = cursor.value;
-      if (entry.mode) {
-        entries.push({ ...entry, cached: false });
-        cursor.continue();
-        return;
-      }
-      const key = cache.getKey(entry.label);
-      key.onsuccess = () => {
-        entries.push({ ...entry, cached: key.result !== undefined });
-        cursor.continue();
-      };
+      entries.push(cursor.value);
+      cursor.continue();
     };
   });
 }
@@ -615,9 +589,6 @@ function setControls() {
   pickerWholeChapterBtn.disabled = busy;
   pickerCommitBtn.disabled = busy;
   for (const control of historyList.querySelectorAll('button, input')) control.disabled = busy;
-  for (const control of historyList.querySelectorAll('input[data-uncached]')) control.disabled = true;
-  clearSelected.disabled = busy || !historyList.querySelector('input:checked');
-  clearAll.disabled = busy || clearAll.dataset.empty === 'true' || !db;
   undoDelete.hidden = !deletedEntry;
   undoDelete.disabled = busy;
   clearHistory.disabled = busy || clearHistory.dataset.empty !== 'false' || !db;
@@ -634,34 +605,23 @@ async function refreshHistory() {
     page = 0;
     entries = await historyPage();
   }
-  const total = await requestResult(db.transaction('passages').objectStore('passages').count());
   for (const pages of historyPages) {
     pages.dataset.more = String(entries.length > pageSize);
     pages.hidden = page === 0 && entries.length <= pageSize;
   }
-  clearAll.dataset.empty = String(total === 0);
   clearHistory.dataset.empty = String(!entries.length);
   const rows = [];
   const manageRows = [];
   historyEntries = new Map();
   for (const entry of entries.slice(0, pageSize)) {
-    const { label, cached, mode } = entry;
+    const { label, mode } = entry;
     const text = historyText(entry);
     historyEntries.set(label, entry);
     const row = element('li');
     const button = element('button', text);
     button.type = 'button';
     button.dataset.history = label;
-    if (mode) {
-      row.append(element('span'), button, element('small', mode === 'cross' ? 'Cross search' : 'Text search'));
-    } else {
-      const checkbox = element('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = label;
-      checkbox.setAttribute('aria-label', 'Select ' + label);
-      if (!cached) checkbox.dataset.uncached = '';
-      row.append(checkbox, button, element('small', cached ? 'Cached' : 'Uncached'));
-    }
+    row.append(element('span'), button, element('small', mode === 'cross' ? 'Cross search' : mode ? 'Text search' : 'Passage'));
     rows.push(row);
     const manageRow = element('li');
     const remove = element('button', 'Delete');
@@ -1212,23 +1172,18 @@ async function expandPassage(passage, control) {
     try {
       const previous = await requestResult(db.transaction('history').objectStore('history').get(previousLabel));
       await new Promise((resolve, reject) => {
-        const tx = db.transaction(['history', 'passages'], 'readwrite');
+        const tx = db.transaction('history', 'readwrite');
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);
         const history = tx.objectStore('history');
-        const cache = tx.objectStore('passages');
         // Keep the old entry while another passage on screen still shows that range.
         const stillShown = [...results.querySelectorAll(':scope > .passage')]
           .some((other) => {
             const reference = passageExpansions.get(other)?.reference;
             return reference && taggedLabel(reference) === previousLabel;
           });
-        if (!stillShown) {
-          history.delete(previousLabel);
-          cache.delete(previousLabel);
-        }
+        if (!stillShown) history.delete(previousLabel);
         history.put({ label: nextLabel, requested: previous?.requested ?? Date.now() });
-        cache.put(verses, nextLabel);
       });
       await refreshHistory();
     } catch {
@@ -1527,12 +1482,6 @@ async function openSearchMatch(button) {
   }
 }
 
-// A cached passage is reused only if it holds every translation the reader can switch to.
-function hasAllTranslations(verses) {
-  const texts = verses.filter((verse) => verse.english && typeof verse.english === 'object');
-  return texts.length > 0 && texts.every(({ english }) => translationIds.every((id) => id in english));
-}
-
 async function runLookup(raw) {
   if (busy) return;
   // Sermon mode adds new passages above the earlier ones. Replaying a URL shows only what it names.
@@ -1590,31 +1539,20 @@ async function runLookup(raw) {
     if (db) {
       try {
         await write('history', (store) => store.put({ label, requested: requested + Math.max(0, inputs.length - seen.size) }));
-        verses = await requestResult(db.transaction('passages').objectStore('passages').get(label));
-        if (verses && !hasAllTranslations(verses)) verses = undefined;
       } catch {
         storageError = true;
       }
     }
-    if (!verses) {
-      try {
-        verses = await loadPassage(reference, chapters);
-      } catch (error) {
-        failed++;
-        const message = error.name === 'TimeoutError' || error instanceof TypeError || error instanceof SyntaxError
-          ? connectionMessage(error, 'This chapter isn’t saved on this device yet.') ??
-            'Could not load the passage from the Bible database. Try again.'
-          : error.message;
-        results.append(element('p', label + ' — ' + message, 'error'));
-        continue;
-      }
-      if (db) {
-        try {
-          await write('passages', (store) => store.put(verses, label));
-        } catch {
-          storageError = true;
-        }
-      }
+    try {
+      verses = await loadPassage(reference, chapters);
+    } catch (error) {
+      failed++;
+      const message = error.name === 'TimeoutError' || error instanceof TypeError || error instanceof SyntaxError
+        ? connectionMessage(error, 'This chapter isn’t saved on this device yet.') ??
+          'Could not load the passage from the Bible database. Try again.'
+        : error.message;
+      results.append(element('p', label + ' — ' + message, 'error'));
+      continue;
     }
     const passage = renderPassage(reference, verses);
     passage.dataset.lookup = label;
@@ -1826,15 +1764,6 @@ function runHistoryEntry(entry) {
 }
 
 initPastSearches();
-clearSelected.addEventListener('click', () => changeHistory(async () => {
-  const selection = [...historyList.querySelectorAll('input:checked')];
-  await write('passages', (store) => selection.forEach((checkbox) => store.delete(checkbox.value)));
-  return 'Cleared ' + selection.length + (selection.length === 1 ? ' cached passage.' : ' cached passages.');
-}));
-clearAll.addEventListener('click', () => changeHistory(async () => {
-  await write('passages', (store) => store.clear());
-  return 'Cache cleared. History is still available.';
-}));
 for (const pages of historyPages) {
   const feedback = pages.closest('dialog') === settingsDialog ? manageStatus : historyStatus;
   pages.addEventListener('click', (event) => {
@@ -1867,7 +1796,7 @@ manageList.addEventListener('click', async (event) => {
 });
 
 clearHistory.addEventListener('click', async () => {
-  if (!confirm('Clear all history? This cannot be undone. Cached passages are kept.')) return;
+  if (!confirm('Clear all history? This cannot be undone. Saved chapters, highlights, bookmarks and notes are kept.')) return;
   await changeHistory(async () => {
     await write('history', (store) => store.clear());
     deletedEntry = undefined;
@@ -1911,22 +1840,6 @@ const { revealReader } = initSessionNotes({
 
 loadVerseCounts().catch(() => {});
 
-// Passages cached before the Bible database changed would show the old text, so the passage
-// cache is emptied when the server reports a new dataset. History stays.
-async function dropPassagesFromOldDataset() {
-  const dataset = document.documentElement.dataset.dataset;
-  let previous;
-  try {
-    previous = localStorage.getItem(datasetKey);
-  } catch {
-    return;
-  }
-  if (!dataset || previous === dataset) return;
-  // With no marker yet, the cache may predate this check, so it is emptied once too.
-  await write('passages', (store) => store.clear());
-  localStorage.setItem(datasetKey, dataset);
-}
-
 initOffline();
 initAnnotations();
 initReadingPlans();
@@ -1935,7 +1848,11 @@ busy = true;
 setControls();
 try {
   db = await openDatabase();
-  await dropPassagesFromOldDataset();
+  try {
+    localStorage.removeItem('scripture-reader-dataset');
+  } catch {
+    // The marker only mattered to the passage store that version 6 removed.
+  }
   await loadAnnotations().then(renderBookmarks, () => {});
   await refreshHistory();
 } catch (error) {

@@ -14,6 +14,10 @@
 - Cross-references leave out links that OpenBible.info users voted down (negative votes), in the list, the book chart and the verse counts. Links with zero votes stay. Chapters saved for offline reading are refreshed once so their counts match. (#7)
 - The minimum Node.js version is now 22.16. Earlier versions of `node:sqlite` have no FTS5, so Text and Cross search fail on them. (#18)
 
+### Removed
+
+- The second copy of passage text in browser storage, with History's **Clear selected cache** and **Clear all cache** and its Cached and Uncached labels. Saved chapters, cleared under **Settings → Offline reading**, are now the one copy. The upgrade keeps history, highlights, bookmarks and notes. Browsers without service workers, such as plain HTTP on a non-local address, no longer keep passages for offline use. (#14)
+
 ### Fixed
 
 - Searching for a word with an apostrophe, such as `God's` or `God’s`, now finds only that word, in Text search and in NAS95 clauses of Cross search. It used to match any verse with both "God" and a separate "s". (#6)

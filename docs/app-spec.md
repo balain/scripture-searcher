@@ -152,13 +152,13 @@ Changes apply immediately and persist per browser and origin. The Settings previ
 
 Changing or stopping a plan asks for confirmation and clears its progress. Progress stays in this browser.
 
-## History and cache
+## History
 
-History shows the most recently requested references first, with 25 entries per page and **Newer** and **Older** controls. Looking up a known reference updates its place in history. References that parse successfully enter history before the passage fetch completes, so a failed fetch can leave an uncached entry available for retry. Selecting a history entry closes the dialog, fills the field, and runs that reference.
+History shows the most recently requested references first, with 25 entries per page and **Newer** and **Older** controls. Looking up a known reference updates its place in history. References that parse successfully enter history before the passage fetch completes, so a failed fetch leaves the entry available for retry. History records what was looked up; it doesn't store passage text or show whether a passage is saved. Selecting a history entry closes the dialog, fills the field, and runs that reference.
 
-Below the history list, **Bookmarks** lists bookmarked verses, newest first. Selecting one looks it up; **×** removes the bookmark and keeps any highlight or note. **Notes** lists verses with notes and their text; selecting one looks it up. **Settings → Highlights, bookmarks and notes** shows how many verses have any of them and has **Clear highlights, bookmarks and notes**, which asks for confirmation. Clearing history or the passage cache leaves them alone.
+Below the history list, **Bookmarks** lists bookmarked verses, newest first. Selecting one looks it up; **×** removes the bookmark and keeps any highlight or note. **Notes** lists verses with notes and their text; selecting one looks it up. **Settings → Highlights, bookmarks and notes** shows how many verses have any of them and has **Clear highlights, bookmarks and notes**, which asks for confirmation. Clearing history or saved chapters leaves them alone.
 
-Text and Cross searches that return results also enter history, shown as `Text: <query>` or `Cross: <query>` with the book filter when one was set. Selecting one switches to its mode, restores the query and book filter, and runs it again. A search is the same entry when its mode, book filter and query match after trimming, collapsing spaces and straightening curly quotes, so repeating it moves it to the top instead of adding a duplicate. Searches have no cached text. History has no size limit; use **Delete** or **Clear history** in Settings.
+Text and Cross searches that return results also enter history, shown as `Text: <query>` or `Cross: <query>` with the book filter when one was set. Selecting one switches to its mode, restores the query and book filter, and runs it again. A search is the same entry when its mode, book filter and query match after trimming, collapsing spaces and straightening curly quotes, so repeating it moves it to the top instead of adding a duplicate. History has no size limit; use **Delete** or **Clear history** in Settings.
 
 ### Past entries dropdown
 
@@ -166,13 +166,11 @@ Focusing or clicking the search box opens a list of up to 10 past entries for th
 
 | Action | Effect |
 | --- | --- |
-| Clear selected cache | Removes cached text for one or more checked entries on the current page. History entries remain. |
-| Clear all cache | Removes all cached passage text for this browser origin. History entries remain. |
-| Settings → Manage history → Delete | Removes one history entry. Its cached text remains and can be reused if the reference is entered again. |
+| Settings → Manage history → Delete | Removes one history entry. Saved chapters remain. |
 | Settings → Manage history → Undo | Restores the most recent deletion and its original position. Undo is available until the page reloads, another entry is deleted, or history is cleared. |
-| Settings → Manage history → Clear history | After confirmation, removes every history entry and discards any pending undo. Cached passage text remains. Disabled when history is empty. |
+| Settings → Manage history → Clear history | After confirmation, removes every history entry and discards any pending undo. Saved chapters, highlights, bookmarks and notes remain. Disabled when history is empty. |
 
-The app checks for an exact normalized-reference cache hit before requesting chapters. Successful results are stored as verse arrays and remain until cleared, invalidated by a migration, or removed by the browser. A cache hit can work without a live chapter endpoint after the page has loaded. The browser may restrict or evict local storage. If persistence fails, available passages still display and the app reports the storage issue.
+Passage text has one cache: the service worker's saved chapters, described under offline reading. A lookup requests its chapters, and the worker answers from a saved chapter when there is one, so any reference within a saved chapter opens offline. **Settings → Offline reading → Clear saved chapters** is the one place to clear passage text. Where service workers are unavailable, such as plain HTTP on an address other than `localhost`, nothing is saved for offline use; the browser's HTTP cache still revalidates chapters with their ETags.
 
 ### Offline reading
 
@@ -186,7 +184,7 @@ The reader can be installed from the browser as a standalone app, using `manifes
 
 **Settings → Offline reading** shows how many chapters are saved and how much storage the app uses. It can save one book or the whole Bible (1,189 chapters, about 35 MB) in the background, showing progress, with **Cancel**. **Clear saved chapters** removes the saved chapters but keeps the app files. Saving starts once the worker controls the page, which is after the first reload in a new browser.
 
-The worker's chapter cache and the IndexedDB passage cache are separate. A lookup checks the passage cache first, then requests its chapters, which the worker can answer from saved chapters. Clearing one doesn't clear the other. The page carries the server's data validator in `data-dataset`. When it differs from the one stored in `localStorage` (`scripture-reader-dataset`), or none is stored yet, the app empties the passage cache so passages from the old dataset aren't shown. History stays.
+Saved chapters are the only copy of passage text in the browser. Version 6 of the IndexedDB schema removed the separate `passages` store and its **Clear all cache** and **Clear selected cache** controls; the upgrade keeps history, highlights, bookmarks and notes. Saved chapters already follow the Scripture data through their own version, so the old `scripture-reader-dataset` marker in `localStorage` is removed.
 
 ### Browser storage
 
@@ -194,9 +192,8 @@ The worker's chapter cache and the IndexedDB passage cache are separate. A looku
 | --- | --- | --- |
 | localStorage | `readingPlan` | `{id, start, done}`: the reading plan, its start date (`YYYY-MM-DD`) and the zero-based days marked done |
 | localStorage | `scripture-reader-preferences` | Theme, font size, verse spacing, three font choices, navigator bubble size, picker selection, startup History setting, original-text visibility, interlinear preferences, and a `preferenceVersion`. `preference-migration.js` upgrades older records: a saved 12 px passage size from before version 2 was the old default, so it gives way to 18 px. |
-| IndexedDB | `scripture-reader`, schema version 5 | `history`, `passages` and `annotations` stores |
+| IndexedDB | `scripture-reader`, schema version 6 (`reader-database.js`) | `history` and `annotations` stores |
 | `history` store | Key path `label` | `{label, requested}` records, indexed by request timestamp |
-| `passages` store | Key is the normalized reference label | Arrays in the chapter API's verse format, trimmed to each requested passage |
 | `annotations` store | Key path `ref` (`book:chapter:verse`) | `{ref, label, highlight?, bookmarked?, note?, updated?}`; a verse with none of them is deleted. `updated` is the time of the last change, for sync |
 | localStorage | `scripture-reader-annotation-sync:{ref}` and `scripture-reader-annotation-sync-seeded` | One key per verse changed since the last successful sync, holding the record or `{ref, updated, deleted: true}` to send; and a flag that marks made before sync existed have been queued once |
 | Cache storage | `app-<version>` and `chapters-<version>` | The service worker's app files, and saved chapter and interlinear responses |
@@ -356,13 +353,13 @@ On wider screens, drag the divider to resize the panes. Use the chevrons to coll
 2. Look up `Ps 51:1` and `John 3:16` together. Confirm the Psalm contains aligned Hebrew and LXX and John contains Greek New Testament text. Toggle original text while scrolled down.
 3. Collapse a single-verse result and a whole chapter independently. Check that wrapped text keeps the same left margin within the verse and that the toolbar stays visible on a phone.
 4. Test System, Light, and Dark. Change font size, font family, and spacing, then reload to confirm that preferences restore.
-5. Reopen a cached passage after disabling the chapter endpoint. Clear selected entries and the full cache in turn, checking that their history remains.
-6. Delete a history entry in Settings and undo it. Verify its original ordering and cache state. Then delete another entry so Undo is pending and use **Clear history**. Cancel and check that history and Undo remain; confirm and check that history is empty, Undo is hidden, and cached passages still load offline.
+5. Save a book under **Settings → Offline reading**, go offline, and open a reference inside it. Use **Clear saved chapters** and confirm history, highlights and notes remain.
+6. Delete a history entry in Settings and undo it. Verify its original ordering. Then delete another entry so Undo is pending and use **Clear history**. Cancel and check that history and Undo remain; confirm and check that history is empty, Undo is hidden, and saved chapters still load offline.
 7. Upgrade a version 2 browser cache with both an Old and a New Testament entry. Confirm that both references remain in history, the Old Testament passage refetches with LXX, and the New Testament remains cached.
 8. Submit an invalid chapter alongside a valid reference. Confirm the valid result appears with the specific error for the invalid reference.
 9. Open a Hebrew word, a Septuagint word, and a Greek New Testament word. Confirm the selected form, edition, dictionary credits, and usage breakdown. Close the dialog with Escape and verify that focus returns to the selected word.
 10. Run `John 3:16`, a Text search for `living water`, the same search as `  living   water `, a Text search for `light shines` in John, and a Cross search. Confirm History lists each search once, newest first, and that selecting the Cross row reruns it in Cross mode. In Text mode, focus the empty search box and confirm only the two Text searches appear, with John beside `light shines`. Type `lig`, press ↓ and Enter, and confirm the John-filtered search runs. Reopen the list, remove `living water` with **×**, and confirm it disappears from History too. In Ref mode, confirm only `John 3:16` appears.
-11. Highlight John 3:16 yellow and bookmark John 3:17. In John 3, highlight 3:1 through 3:3 green in one step, change 3:2 to blue, and open the cross-references of a verse that cites John 3:3 to confirm its excerpt is green. Reload and confirm both remain. Open John 3:17 from **History → Bookmarks**, run a Text search that finds John 3:16 and confirm it is highlighted, then clear history and the cache and confirm both marks remain. Add a note to John 3:16, reload, and confirm the **✎ Note** marker shows under the verse and the text in **History → Notes**; edit it from the marker, then clear its text and confirm it is gone. **Clear highlights, bookmarks and notes** removes the rest.
+11. Highlight John 3:16 yellow and bookmark John 3:17. In John 3, highlight 3:1 through 3:3 green in one step, change 3:2 to blue, and open the cross-references of a verse that cites John 3:3 to confirm its excerpt is green. Reload and confirm both remain. Open John 3:17 from **History → Bookmarks**, run a Text search that finds John 3:16 and confirm it is highlighted, then clear history and saved chapters and confirm both marks remain. Add a note to John 3:16, reload, and confirm the **✎ Note** marker shows under the verse and the text in **History → Notes**; edit it from the marker, then clear its text and confirm it is gone. **Clear highlights, bookmarks and notes** removes the rest.
 12. In **Settings → Reading plan**, choose **The Bible in a year** starting three days ago. Confirm the empty reader shows **Catch up** for Day 1 and 3 days behind. Mark three days done, confirm **Today’s reading** shows Day 4, then reload and confirm the progress remains. Select **Read** and confirm the day's chapters open. Change to the New Testament plan, cancel the confirmation, and confirm the progress is kept; change again and accept, then stop the plan.
 
 ## Candidate enhancements
