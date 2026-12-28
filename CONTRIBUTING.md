@@ -40,7 +40,7 @@ The production target is a small VPS with 1 GB of RAM. Avoid loading whole table
 
 ### Caching
 
-API responses and static files use ETags, and the browser keeps an offline cache. If you change the shape of a cached response, make sure stale cached copies are ignored or migrated. See [Compression and caching](docs/app-spec.md#compression-and-caching).
+API responses and static files use ETags, and the browser keeps an offline cache. If you change the shape of a cached response, make sure stale cached copies are ignored or migrated. Chapters saved for offline reading outlast app updates, so raise `chapterFormat` in `server.js` when chapter or interlinear responses change in shape or content for the same database. See [Compression and caching](docs/app-spec.md#compression-and-caching).
 
 ## Commits and changelog
 

@@ -103,6 +103,9 @@ function escapeAttribute(value) {
 // code changes, so one validator covers them all. Browsers revalidate and get 304 otherwise.
 const serverSources = Object.keys(require.cache).filter((file) => file.startsWith(__dirname) && !file.includes('node_modules'));
 let assets, dataTag;
+// Raise this when chapter or interlinear responses change for the same Scripture data, in shape or
+// in content. Browsers then drop the chapters they saved in the old format.
+const chapterFormat = 1;
 function refreshReader() {
   const editions = store?.list() ?? [];
   imported.clear();
@@ -111,8 +114,11 @@ function refreshReader() {
   translationIds.splice(0, translationIds.length, ...translations.map(({ id }) => id));
   englishSearches.clear();
   searchText = createTextSearch(db, books, getEnglishSearch, translationIds);
-  dataTag = weakTag(JSON.stringify([
+  const scriptureData = [
     sourcePath, sourceStat.size, sourceStat.mtimeMs, nas95Alignments?.metadata.releaseId ?? null, translations,
+  ];
+  dataTag = weakTag(JSON.stringify([
+    ...scriptureData,
     ...serverSources.sort().map((file) => createHash('sha256').update(readFileSync(file)).digest('hex')),
   ]));
 
@@ -153,12 +159,15 @@ function refreshReader() {
 
 
   // The offline worker carries a version built from every app file and the data validator, so
-  // any release or dataset change installs a new worker, which replaces the old caches.
+  // any release or dataset change installs a new worker, which replaces the saved app files. The
+  // saved chapters have their own version, so they are replaced only when they would be out of date.
   const offlineFiles = [...assets.keys(), verseCountsPath];
   const workerTemplate = readFileSync(join(__dirname, 'sw.js'), 'utf8');
   const workerVersion = weakTag(JSON.stringify([workerTemplate, ...[...assets.values()].map(({ etag }) => etag), dataTag])).slice(3, -1);
+  const chaptersVersion = weakTag(JSON.stringify([chapterFormat, ...scriptureData])).slice(3, -1);
   const workerBody = Buffer.from(workerTemplate
     .replace("'__VERSION__'", JSON.stringify(workerVersion))
+    .replace("'__CHAPTERS_VERSION__'", JSON.stringify(chaptersVersion))
     .replace('__APP_FILES__', JSON.stringify(offlineFiles)));
   assets.set('/sw.js', asset(workerBody, 'text/javascript'));
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Chapters saved for offline reading now stay on the device when the app is updated. They are cleared only when the Scripture data or chapter format changes. The first update to this version still clears them once.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

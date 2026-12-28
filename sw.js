@@ -1,10 +1,12 @@
-// Keeps the reader working without a network. The server fills in the version and the file
-// list: the version changes whenever an app file or the Bible database changes, so a new
-// release installs a new worker and the old caches are deleted.
+// Keeps the reader working without a network. The server fills in the versions and the file
+// list. `version` changes whenever an app file or the Bible database changes, so a new release
+// installs a new worker, which replaces the saved app files. `chaptersVersion` changes only with
+// the Scripture data or the chapter format, so chapters saved for offline reading outlast releases.
 const version = '__VERSION__';
+const chaptersVersion = '__CHAPTERS_VERSION__';
 const appFiles = __APP_FILES__;
 const appCache = 'app-' + version;
-const chapterCache = 'chapters-' + version;
+const chapterCache = 'chapters-' + chaptersVersion;
 // Chapters and interlinear lines hold every translation, so one cached copy serves any selection.
 const cachedData = /^\/api\/(?:chapters|interlinear)\//;
 
