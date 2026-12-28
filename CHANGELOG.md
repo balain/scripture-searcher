@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
 ### Added
 
 - `scripts/check-database.js` finds text and tagging problems in the Bible database, and `scripts/repair-database.js` writes a corrected copy. The repair gives look-alike Greek words the right definition, restores the vowel points of each Hebrew verse's first word, and lines up the Greek of 2 Corinthians 13:12–14 and Revelation 12:18–13:1 with English.
