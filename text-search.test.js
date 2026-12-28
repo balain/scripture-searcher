@@ -63,7 +63,7 @@ test('search highlights a whole page at once and reuses sorted hits for later pa
   let finds = 0;
   const getSearch = (edition) => {
     const search = createIndexedVerseSearch(db, edition);
-    return { ...search, find: (...args) => (finds++, search.find(...args)) };
+    return { ...search, findPositions: (...args) => (finds++, search.findPositions(...args)) };
   };
   const search = createTextSearch(db, new Map([[1, 'Genesis']]), getSearch, ['NASB', 'KJV']);
   const first = search(new URLSearchParams({ q: 'light' }));
@@ -173,4 +173,31 @@ test('related forms cover regular, KJV and spelling-change endings', () => {
   lacks('see', 'seed');
   lacks('for', 'forest');
   assert.deepEqual(relatedForms('of'), ['of']);
+});
+
+test('verse positions are compact and keep their references', (context) => {
+  const db = new DatabaseSync(':memory:');
+  context.after(() => db.close());
+  db.exec(`
+    CREATE TABLE verses (book_id INTEGER, chapter INTEGER, verse INTEGER, translation TEXT, text TEXT);
+    CREATE VIRTUAL TABLE verses_fts USING fts5(text, content='verses');
+  `);
+  const insert = db.prepare('INSERT INTO verses VALUES (?, ?, ?, ?, ?)');
+  // Psalm 119:176 and Revelation 22:21 test the packed form's largest chapter, verse and book.
+  for (const [book, chapter, verse] of [[66, 22, 21], [19, 119, 176], [1, 1, 1], [19, 150, 6], [43, 3, 16]]) {
+    insert.run(book, chapter, verse, 'KJV', 'praise him');
+    insert.run(book, chapter, verse, 'NASB', 'praise Him ' + book);
+  }
+  db.exec("INSERT INTO verses_fts (verses_fts) VALUES ('rebuild')");
+  const search = createIndexedVerseSearch(db, 'NASB');
+  assert.equal(search.size, 5);
+  const { positions } = search.findPositions([['praise']], null);
+  assert.ok(positions instanceof Int32Array);
+  assert.deepEqual(Array.from(positions, search.verseAt).map(({ bookId, chapter, verse }) => [bookId, chapter, verse]),
+    [[66, 22, 21], [19, 119, 176], [1, 1, 1], [19, 150, 6], [43, 3, 16]]);
+  assert.deepEqual(search.find([['praise']], 19).hits.map(({ chapter, verse }) => [chapter, verse]), [[119, 176], [150, 6]]);
+  assert.ok(search.find([['praise']], null).hits.every(({ rowId }) => rowId % 2 === 0), 'KJV rows are skipped');
+
+  const text = createTextSearch(db, new Map([[19, 'Psalms']]));
+  assert.deepEqual(text(new URLSearchParams({ q: 'praise' })).matches.map(({ bookId }) => bookId), [1, 19, 19, 43, 66]);
 });

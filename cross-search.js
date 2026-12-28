@@ -150,9 +150,13 @@ function createCrossSearch(db, getEnglishSearch, readVerse, findWordOffsets) {
 
   function hasCoverage(node, key) {
     if (node.edition === 'NAS95') {
-      englishCoverage ??= new Set(db.prepare('SELECT book_id, chapter, verse, text FROM verses ' +
-        "WHERE translation = 'NASB'").all().filter((row) => splitEnglishWords(row.text ?? '').length).map(
-        (row) => verseKey(row.book_id, row.chapter, row.verse)));
+      // Read the NASB one verse at a time, so its whole text is never in memory at once.
+      if (!englishCoverage) {
+        englishCoverage = new Set();
+        for (const row of db.prepare("SELECT book_id, chapter, verse, text FROM verses WHERE translation = 'NASB'").iterate()) {
+          if (splitEnglishWords(row.text ?? '').length) englishCoverage.add(verseKey(row.book_id, row.chapter, row.verse));
+        }
+      }
       return englishCoverage.has(key);
     }
     const available = coverage.get(node.edition, key);

@@ -94,19 +94,27 @@ function readHighlights(marked) {
   return { text, highlights };
 }
 
+const packReference = (bookId, chapter, verse) => (bookId << 16) | (chapter << 8) | verse;
+const unpackReference = (key) => ({ bookId: key >>> 16, chapter: (key >>> 8) & 255, verse: key & 255 });
+
 function createIndexedVerseSearch(db, translation) {
   // Keep coordinates in memory so common searches only read verse text for the visible page.
-  const verses = new Map();
-  let firstRowId = Infinity;
-  let lastRowId = -Infinity;
-  for (const verse of db.prepare(`
+  // Typed arrays hold each verse's rowid and packed reference, in rowid order: 8 bytes a verse,
+  // where an object in a Map took about 100. Position i refers to the i-th verse.
+  const { count } = db.prepare('SELECT count(*) AS count FROM verses WHERE translation = ?').get(translation);
+  const rowIds = new Int32Array(count);
+  const keys = new Int32Array(count);
+  let size = 0;
+  for (const row of db.prepare(`
     SELECT rowid AS rowId, book_id AS bookId, chapter, verse
-    FROM verses WHERE translation = ?
+    FROM verses WHERE translation = ? ORDER BY rowid
   `).iterate(translation)) {
-    verses.set(verse.rowId, verse);
-    firstRowId = Math.min(firstRowId, verse.rowId);
-    lastRowId = Math.max(lastRowId, verse.rowId);
+    if (size === count) break;
+    rowIds[size] = row.rowId;
+    keys[size++] = packReference(row.bookId, row.chapter, row.verse);
   }
+  const firstRowId = size ? rowIds[0] : 0;
+  const lastRowId = size ? rowIds[size - 1] : -1;
   // Node binds JavaScript numbers as REAL. FTS5 requires integers for rowid constraints.
   const findMatches = db.prepare(`
     SELECT rowid FROM verses_fts
@@ -120,21 +128,46 @@ function createIndexedVerseSearch(db, translation) {
     WHERE verses_fts MATCH ? AND rowid BETWEEN CAST(? AS INTEGER) AND CAST(? AS INTEGER)
   `);
 
-  function find(groups, bookId, checkTime = () => {}) {
+  // FTS5 returns rowids in ascending order, so each search starts where the last one ended.
+  function positionOf(rowId, from) {
+    let low = from < size && rowIds[from] <= rowId ? from : 0;
+    let high = size - 1;
+    while (low <= high) {
+      const middle = (low + high) >>> 1;
+      if (rowIds[middle] < rowId) low = middle + 1;
+      else if (rowIds[middle] > rowId) high = middle - 1;
+      else return middle;
+    }
+    return -1;
+  }
+
+  // Positions of the matching verses, in rowid order.
+  function findPositions(groups, bookId, checkTime = () => {}) {
     const match = matchExpression(groups);
-    const hits = [];
-    if (verses.size) {
+    const found = [];
+    if (size) {
       let scanned = 0;
+      let last = 0;
       for (const { rowid } of findMatches.iterate(match, firstRowId, lastRowId)) {
-        const verse = verses.get(rowid);
-        if (verse && (bookId === null || verse.bookId === bookId)) hits.push(verse);
+        const position = positionOf(rowid, last);
+        if (position >= 0) {
+          last = position;
+          if (bookId === null || keys[position] >>> 16 === bookId) found.push(position);
+        }
         if (++scanned % 256 === 0) checkTime();
       }
     }
-    return { match, hits };
+    return { match, positions: Int32Array.from(found) };
   }
-  function highlightMany(match, rowIds) {
-    const wanted = new Set(rowIds);
+  const rowIdAt = (position) => rowIds[position];
+  const keyAt = (position) => keys[position];
+  const verseAt = (position) => ({ rowId: rowIds[position], ...unpackReference(keys[position]) });
+  function find(groups, bookId, checkTime) {
+    const { match, positions } = findPositions(groups, bookId, checkTime);
+    return { match, hits: Array.from(positions, verseAt) };
+  }
+  function highlightMany(match, rowIdList) {
+    const wanted = new Set(rowIdList);
     const highlighted = new Map();
     if (!wanted.size) return highlighted;
     const first = Math.min(...wanted);
@@ -147,7 +180,7 @@ function createIndexedVerseSearch(db, translation) {
   function highlight(match, rowId) {
     return highlightMany(match, [rowId]).get(rowId);
   }
-  return { find, highlight, highlightMany };
+  return { find, findPositions, highlight, highlightMany, keyAt, rowIdAt, verseAt, size };
 }
 
 const cachedSearchLimit = 32;
@@ -181,17 +214,18 @@ function createTextSearch(db, books, getSearch, editions = ['NASB']) {
     const search = searches.get(edition);
     const match = matchExpression(groups);
     const key = edition + '\n' + bookId + '\n' + match;
+    // Recent results are kept as sorted verse positions, 4 bytes a verse.
     let hits = recentHits.get(key);
     if (hits) {
       recentHits.delete(key);
     } else {
-      hits = search.find(groups, bookId).hits;
-      hits.sort((a, b) => a.bookId - b.bookId || a.chapter - b.chapter || a.verse - b.verse);
+      hits = search.findPositions(groups, bookId).positions;
+      hits.sort((a, b) => search.keyAt(a) - search.keyAt(b));
       if (recentHits.size === cachedSearchLimit) recentHits.delete(recentHits.keys().next().value);
     }
     recentHits.set(key, hits);
     const offset = (page - 1) * pageSize;
-    const pageHits = hits.slice(offset, offset + pageSize);
+    const pageHits = Array.from(hits.subarray(offset, offset + pageSize), search.verseAt);
     const highlighted = search.highlightMany(match, pageHits.map(({ rowId }) => rowId));
     const matches = pageHits.map(({ rowId, ...reference }) => ({ ...reference, ...highlighted.get(rowId) }));
     return { edition, forms, page, pageSize, total: hits.length, matches };

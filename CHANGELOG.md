@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Text search keeps verse positions in typed arrays instead of one object per verse, so the server uses far less memory as translations are searched: on a database of the same size, 61 MB instead of 123 MB after searching four translations. The cross-language `AND NOT` check no longer loads the whole NASB text at once. (#12)
 - The server checks the cross-language index against the Bible database in the background at startup, so the first Cross search no longer waits for the whole database to be hashed. The hash reads smaller chunks, so other requests pause for about 2 ms at a time instead of about 8 ms. (#13)
 - The server finds the browser modules to serve by following imports from `app.js`, so a new module no longer has to be listed in `server.js`. Startup refuses to serve a test or server file that the page imports. (#16)
 - Passage text now defaults to 18 px instead of 12 px. Readers who kept the old 12 px default get the new size, and any other size they chose stays. The iOS app still defaults to 12 points. (#11)
