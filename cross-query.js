@@ -30,7 +30,9 @@ function tokenize(source, offset = 0) {
   return tokens;
 }
 
-function parseCrossQuery(source, splitEnglishWords) {
+const separateWords = (splitEnglishWords) => (text) => splitEnglishWords(text).map((word) => [word]);
+
+function parseCrossQuery(source, splitEnglishWords, groupEnglishWords = separateWords(splitEnglishWords)) {
   if (source.length > maxLength) throw new QueryError('Enter up to 1,000 characters.', maxLength);
   const tokens = tokenize(source);
   const used = new Set();
@@ -86,7 +88,7 @@ function parseCrossQuery(source, splitEnglishWords) {
       const words = splitEnglishWords(quoted ? value.slice(1, -1) : value);
       if (!words.length) throw new QueryError('Enter at least one search word.', offset);
       countAtoms(words.length, offset);
-      return quoted ? [words] : words.map((word) => [word]);
+      return quoted ? [words] : groupEnglishWords(value);
     }
     if (quoted) {
       cursor++;

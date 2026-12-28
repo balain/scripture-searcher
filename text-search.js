@@ -5,6 +5,10 @@ const words = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 const highlightStart = '\u0001';
 const highlightEnd = '\u0002';
 const splitEnglishWords = (value) => value.match(words) ?? [];
+// A word with an inner apostrophe, such as God's or God’s, is one search term. The index splits
+// it at the apostrophe, so search its parts as a phrase rather than as separate words.
+const apostropheWords = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
+const groupEnglishWords = (value) => (value.match(apostropheWords) ?? []).map(splitEnglishWords);
 
 function parseQuery(query) {
   if (query.length > maxQueryLength) return { error: 'Enter up to 300 characters.' };
@@ -18,7 +22,7 @@ function parseQuery(query) {
     const tokens = splitEnglishWords(part);
     wordCount += tokens.length;
     if (index % 2 === 0) {
-      groups.push(...tokens.map((token) => [token]));
+      groups.push(...groupEnglishWords(part));
     } else if (tokens.length) {
       groups.push(tokens);
     } else {
@@ -149,4 +153,4 @@ function createTextSearch(db, books, getSearch, editions = ['NASB']) {
   };
 }
 
-module.exports = { createTextSearch, createIndexedVerseSearch, splitEnglishWords };
+module.exports = { createTextSearch, createIndexedVerseSearch, groupEnglishWords, splitEnglishWords };

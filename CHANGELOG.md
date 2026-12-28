@@ -10,6 +10,10 @@
 
 - The minimum Node.js version is now 22.16. Earlier versions of `node:sqlite` have no FTS5, so Text and Cross search fail on them. (#18)
 
+### Fixed
+
+- Searching for a word with an apostrophe, such as `God's` or `God’s`, now finds only that word, in Text search and in NAS95 clauses of Cross search. It used to match any verse with both "God" and a separate "s". (#6)
+
 ## [1.0.1] - 2026-12-28
 
 ### Added

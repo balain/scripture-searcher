@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const test = require('node:test');
-const { createTextSearch, createIndexedVerseSearch } = require('./text-search');
+const { createTextSearch, createIndexedVerseSearch, groupEnglishWords } = require('./text-search');
 
 test('search returns the text and highlights for each matching verse', (context) => {
   const db = new DatabaseSync(':memory:');
@@ -82,4 +82,33 @@ test('search highlights a whole page at once and reuses sorted hits for later pa
   assert.equal(search(new URLSearchParams({ q: 'light', edition: 'KJV' })).matches[0].text, 'the light 1');
   assert.equal(search(new URLSearchParams({ q: 'light', book: '1' })).total, 30);
   assert.equal(finds, 3);
+});
+
+test('an unquoted word with an apostrophe is searched as a phrase', (context) => {
+  const db = new DatabaseSync(':memory:');
+  context.after(() => db.close());
+  db.exec(`
+    CREATE TABLE verses (book_id INTEGER, chapter INTEGER, verse INTEGER, translation TEXT, text TEXT);
+    CREATE VIRTUAL TABLE verses_fts USING fts5(text, content='verses');
+    INSERT INTO verses VALUES
+      (1, 28, 17, 'NASB', 'This is none other than the house of God''s.'),
+      (20, 16, 9, 'NASB', 'The mind of man''s heart plans his way, but God directs.'),
+      (45, 3, 3, 'NASB', 'What if God’s faithfulness stands?'),
+      (43, 12, 3, 'NASB', 'She anointed Jesus'' feet.');
+    INSERT INTO verses_fts (verses_fts) VALUES ('rebuild');
+  `);
+
+  const search = createTextSearch(db, new Map());
+  const refs = (q) => search(new URLSearchParams({ q })).matches.map(({ bookId }) => bookId);
+  assert.deepEqual(refs("God's"), [1, 45]);
+  assert.deepEqual(refs('God’s'), [1, 45]);
+  assert.deepEqual(refs('"God\'s"'), [1, 45]);
+  assert.deepEqual(refs("God's house"), [1]);
+  assert.deepEqual(refs("Jesus' feet"), [43]);
+  assert.deepEqual(refs('God heart'), [20]);
+});
+
+test('apostrophe words group into one term, other words stay separate', () => {
+  assert.deepEqual(groupEnglishWords("God's house"), [['God', 's'], ['house']]);
+  assert.deepEqual(groupEnglishWords('Lord’s Jesus\' feet'), [['Lord', 's'], ['Jesus'], ['feet']]);
 });

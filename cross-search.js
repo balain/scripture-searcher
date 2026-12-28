@@ -1,6 +1,6 @@
 const { readVerseKey, verseKey } = require('./cross-index');
 const { parseCrossQuery, QueryError } = require('./cross-query');
-const { splitEnglishWords } = require('./text-search');
+const { groupEnglishWords, splitEnglishWords } = require('./text-search');
 
 const pageSize = 25;
 const timeBudget = Number(process.env.CROSS_SEARCH_TIMEOUT_MS) || 10000;
@@ -25,7 +25,7 @@ function parseCrossRequest(params, books) {
     return { error: 'Choose a valid results page.', field: 'page', offset: 0 };
   }
   try {
-    return { tree: parseCrossQuery(params.get('q') ?? '', splitEnglishWords), bookId, page };
+    return { tree: parseCrossQuery(params.get('q') ?? '', splitEnglishWords, groupEnglishWords), bookId, page };
   } catch (error) {
     if (!(error instanceof QueryError)) throw error;
     return { error: error.message, field: 'q', offset: error.offset };

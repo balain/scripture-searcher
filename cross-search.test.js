@@ -116,3 +116,10 @@ test('uses positional matches, verified exclusions and canonical paging', async 
     /does not match/);
   assert.equal(other.prepare("SELECT count(*) AS count FROM pragma_database_list WHERE name='cross_search'").get().count, 0);
 });
+
+test('an unquoted NAS95 word with an apostrophe is one phrase term', () => {
+  const nas95 = (q) => parse(q).tree.right.groups;
+  assert.deepEqual(nas95("GNT:λόγος AND NAS95:(God's word)"), [['God', 's'], ['word']]);
+  assert.deepEqual(nas95('GNT:λόγος AND NAS95:God’s'), [['God', 's']]);
+  assert.deepEqual(nas95("GNT:λόγος AND NAS95:Jesus'"), [['Jesus']]);
+});
