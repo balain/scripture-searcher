@@ -4,6 +4,7 @@
 
 ### Added
 
+- Text search finds related word forms. End a word with `*` to match its start, as in `believ*`, or turn on **Forms** to also match endings such as -s, -ed, -ing and -eth, so `love` finds loves, loved and loving. Exact matching stays the default, and quoted phrases stay exact. (#10)
 - GitHub Actions runs the tests on every push to `main` and every pull request, on Node.js 22.16 and 24. (#18)
 
 ### Changed

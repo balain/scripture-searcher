@@ -156,6 +156,9 @@ const clearReferencesBtn = document.querySelector('#clear-references');
 const submit = form.querySelector('button[type="submit"]');
 const openPickerBtn = document.querySelector('#open-picker');
 const searchBook = document.querySelector('#search-book');
+const relatedFormsBtn = document.querySelector('#related-forms');
+const relatedForms = () => relatedFormsBtn.getAttribute('aria-pressed') === 'true';
+const setRelatedForms = (on) => relatedFormsBtn.setAttribute('aria-pressed', String(on));
 const toggleSearchHelpBtn = document.querySelector('#toggle-search-help');
 const searchHelpPopover = document.querySelector('#search-help-popover');
 const closeSearchHelpBtn = document.querySelector('#close-search-help');
@@ -306,10 +309,11 @@ function setEntryMode(mode) {
   clearReferencesBtn.title = clearReferencesBtn.getAttribute('aria-label');
   submit.textContent = searching ? 'Search' : 'Go';
   searchBook.hidden = !searching;
+  relatedFormsBtn.hidden = mode !== 'search';
   toggleSearchHelpBtn.hidden = !searching;
   searchHelp.textContent = cross
     ? 'Same verse. Try GNT:(@πιστεύω >2 @εἰς) AND NAS95:"believe in".'
-    : 'Use double quotes for a phrase.';
+    : 'Use double quotes for a phrase. End a word with * to match its start, as in believ*. Forms also matches endings such as -s, -ed and -ing.';
   editReferences.textContent = searching ? 'Edit search' : 'Edit';
   syncMiniBar();
 }
@@ -600,6 +604,7 @@ function setControls() {
   clearReferencesBtn.disabled = busy;
   entryModeSelect.disabled = busy;
   searchBook.disabled = busy;
+  relatedFormsBtn.disabled = busy;
   backToSearch.disabled = busy;
   backToCrossReferences.disabled = busy;
   searchPrevious.disabled = busy || !activeSearch || activeSearch.page === 1;
@@ -1355,12 +1360,14 @@ function applyUrl() {
       const book = books[Number(params.get('book')) - 1] ? params.get('book') : '';
       const edition = translationIds.includes(params.get('edition')) ? params.get('edition') : undefined;
       const query = params.get('q');
+      const forms = mode === 'search' && params.get('forms') === 'related' ? 'related' : 'exact';
+      setRelatedForms(forms === 'related');
       setEntryMode(mode);
       input.value = query;
       searchBook.value = book;
       syncClearReferences();
       syncMiniBar(query);
-      runSearch({ query: mode === 'cross' ? query : query.trim(), book, page, mode, edition });
+      runSearch({ query: mode === 'cross' ? query : query.trim(), book, page, mode, edition, forms });
     } else {
       showStart();
     }
@@ -1433,9 +1440,14 @@ function renderSearchResults() {
   focusReader(list.children[selected]?.firstElementChild);
 }
 
-async function runSearch({ query, book, page = 1, mode = 'search', edition = primaryTranslation() }, paging = false) {
+async function runSearch({ query, book, page = 1, mode = 'search', edition = primaryTranslation(), forms = 'exact' }, paging = false) {
   if (busy) return;
-  if (query.trim()) recordUrl({ q: query, mode: mode === 'cross' ? 'cross' : 'text', book, edition: mode === 'cross' ? '' : edition, page });
+  if (query.trim()) {
+    recordUrl({
+      q: query, mode: mode === 'cross' ? 'cross' : 'text', book, edition: mode === 'cross' ? '' : edition,
+      forms: mode === 'search' && forms === 'related' ? 'related' : '', page,
+    });
+  }
   revealReader();
   resetCrossReferenceView();
   if (!paging) {
@@ -1463,6 +1475,7 @@ async function runSearch({ query, book, page = 1, mode = 'search', edition = pri
     const params = new URLSearchParams({ q: query, page });
     if (book) params.set('book', book);
     if (!cross) params.set('edition', edition);
+    if (!cross && forms === 'related') params.set('forms', 'related');
     const timeout = AbortSignal.timeout(12000);
     const signal = controller ? AbortSignal.any([timeout, controller.signal]) : timeout;
     const response = await fetch((cross ? '/api/cross-search?' : '/api/search?') + params, { signal });
@@ -1474,7 +1487,7 @@ async function runSearch({ query, book, page = 1, mode = 'search', edition = pri
     if (!response.ok) throw new Error('Search failed');
     const data = await response.json();
     if (controller?.signal.aborted) return;
-    activeSearch = { ...data, query, book, mode };
+    activeSearch = { ...data, query, book, mode, forms: data.forms ?? forms };
     renderSearchResults();
     if (!paging) rememberSearch(mode, query, book);
   } catch (error) {
@@ -1670,10 +1683,11 @@ form.addEventListener('submit', (event) => {
   if (entryMode === 'reference' && /^["“”]/.test(value)) setEntryMode('search');
   syncMiniBar(value);
   setSearchHelpOpen(false);
-  if (entryMode === 'search') runSearch({ query: value.trim(), book: searchBook.value });
+  if (entryMode === 'search') runSearch({ query: value.trim(), book: searchBook.value, forms: relatedForms() ? 'related' : 'exact' });
   else if (entryMode === 'cross') runSearch({ query: value, book: searchBook.value, mode: 'cross' });
   else runLookup(value);
 });
+relatedFormsBtn.addEventListener('click', () => setRelatedForms(!relatedForms()));
 entryModeSelect.addEventListener('change', () => {
   closePicker();
   setEntryMode(entryModeSelect.value);
@@ -1741,6 +1755,7 @@ backToSearch.addEventListener('click', () => {
   setEntryMode(activeSearch.mode);
   input.value = activeSearch.query;
   searchBook.value = activeSearch.book;
+  setRelatedForms(activeSearch.forms === 'related');
   syncClearReferences();
   renderSearchResults();
   setControls();

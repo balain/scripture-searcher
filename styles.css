@@ -262,6 +262,16 @@ button.primary:enabled:hover { background: #2c6b50; }
   padding: 0 .35rem;
   font-size: .78rem;
 }
+#related-forms {
+  block-size: 1.92rem;
+  padding: 0 .45rem;
+  font-size: .78rem;
+}
+#related-forms[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+  border-color: var(--accent);
+}
 .lookup-divider { display: none; }
 .lookup-controls {
   display: flex;

@@ -71,6 +71,8 @@ The shared entry field starts in **Reference** mode. Select **Text search** to s
 
 Search matches whole words within one verse, ignoring capitalization. Unquoted words can appear in any order. Words inside straight or curly double quotes must appear together in the given order. Punctuation and whitespace separate words, except that a word with an inner straight or curly apostrophe, such as `God's` or `God’s`, is searched as that one word, as if it were quoted. A trailing apostrophe, as in `Jesus'`, is ignored. For example, `faith works` requires both words, while `"light shines" darkness` requires the phrase and the word `darkness`. Queries support up to 300 characters and 32 words.
 
+End an unquoted word with `*` to match every word that starts with it: `believ*` finds believe, believed, believer and believing. Enter at least three letters before the `*`. **Forms**, beside the book filter, also matches each unquoted word's related forms: common endings such as -s, -es, -ed, -ing and the KJV's -eth and -est, with the usual spelling changes, so `love` also finds loves, loved, loving and loveth. Short words get fewer endings, so `the` doesn't find thing. Forms is off by default, quoted phrases always match exactly, and highlights mark the words that matched. Forms uses no extra index: forms that no translation uses simply match nothing. Irregular forms, such as saw for see, aren't included.
+
 Results show the total number of matching verses and up to 25 verses per page in Bible order. Matching words are highlighted. Select a verse to open its chapter at that verse, or use **Back to results** to restore the query, book, page, and focused result. Search results are held in the current page session. The NASB search uses the existing SQLite full-text index. See the [text search plan](text-search-plan.md) for the design of future edition support.
 
 **Show original / Hide original** also applies to search results. Old Testament matches show Hebrew and Septuagint text when available. New Testament matches show Greek. Selecting a word opens its details.
@@ -115,7 +117,7 @@ Each lookup, search, search page and reader list of word occurrences adds a brow
 | URL | Shows |
 | --- | --- |
 | `/?ref=John+3:16-18+@KJV` | The `ref` value as typed in the field, including `;`-separated references and `@` translation tags |
-| `/?q=%22living+water%22&mode=text&book=43&edition=NASB` | A Text search. `book` (1–66) limits it to one book. `edition` is the searched translation and defaults to the primary translation. |
+| `/?q=%22living+water%22&mode=text&book=43&edition=NASB` | A Text search. `book` (1–66) limits it to one book. `edition` is the searched translation and defaults to the primary translation. `forms=related` turns on **Forms**. |
 | `/?q=WLC:@H7225+AND+NAS95:beginning&mode=cross` | A Cross search, optionally limited by `book` |
 | `/?occurrences=GNT/43/3/16/10/occurrences/all/all` | Word occurrences in the reader, as linked from **Occurrences by book** |
 
@@ -251,7 +253,7 @@ The app uses the tokens' already-aligned `book_id`, `chapter`, and `verse` field
 | `GET /sw.js` | Offline service worker, with its version and file list filled in by the server |
 | `GET /api/verse-counts/{hash}` | Verse counts by book and chapter, cached for one year |
 | `GET /api/chapters/{bookId}/{chapter}` | JSON array of verse records for that chapter. `english` maps each translation ID to its text, or `null` when that translation lacks the verse. |
-| `GET /api/search?q={query}` | JSON with `edition`, `page`, `pageSize`, `total`, and `matches`. Optional parameters are `edition` (a translation ID, default `NASB`), `book={bookId}`, and `page={pageNumber}`. Matches contain `bookId`, `chapter`, `verse`, `text`, and UTF-16 `[start, end)` highlight ranges, plus the same optional `original`, `language`, and `lxx` fields as chapter responses. Invalid searches return 400 with an `error` message. |
+| `GET /api/search?q={query}` | JSON with `edition`, `forms`, `page`, `pageSize`, `total`, and `matches`. Optional parameters are `edition` (a translation ID, default `NASB`), `book={bookId}`, `forms` (`exact`, the default, or `related`), and `page={pageNumber}`. Matches contain `bookId`, `chapter`, `verse`, `text`, and UTF-16 `[start, end)` highlight ranges, plus the same optional `original`, `language`, and `lxx` fields as chapter responses. Invalid searches return 400 with an `error` message. |
 | `GET /api/cross-references/{bookId}/{chapter}/{verse}` | Book counts and a page of linked verse ranges with excerpts in `translation` (a translation ID, default `NASB`). See the [cross-reference HTTP contract](cross-references.md#http-contract). |
 | `GET /api/cross-references/{bookId}/{chapter}` | Cross-reference and book counts by verse for previously cached passages. |
 | `GET /api/cross-search?q={query}` | JSON with `page`, `pageSize`, `total`, and `matches`. Optional parameters are `book={bookId}` and `page={pageNumber}`. Matches contain the coordinates and available display text, plus `editions`. NAS95 evidence contains UTF-16 `ranges`. Original-language evidence contains `positions` and verified display `offsets`. Input errors return 400 with `error`, `field`, and a zero-based `offset`. An unavailable index or interrupted search returns 503. |
