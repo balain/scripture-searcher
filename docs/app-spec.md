@@ -288,7 +288,7 @@ type Verse = {
 }
 ```
 
-`lxx` is present for Old Testament verses with mapped LXX text. `language` identifies the accompanying Hebrew or Greek New Testament text in `original`. Passage persistence is handled by IndexedDB. The server serves only its explicit routes, so the database file stays outside the HTTP asset surface.
+`lxx` is present for Old Testament verses with mapped LXX text. `language` identifies the accompanying Hebrew or Greek New Testament text in `original`. Passage persistence is handled by IndexedDB. The server serves only its explicit routes, so the database file stays outside the HTTP asset surface. Its browser modules are `app.js` and every module reachable from it by relative `import`, found at startup by `browser-modules.js`, so a new module needs no change to `server.js`. Only plain file names in the source folder are followed, and startup fails if the page would import a test or a CommonJS server file. The same list feeds compression, ETags and the offline file list.
 
 Word responses provide `form`, `reference`, `edition`, `language`, and `matched`. Matched responses also include available token metadata, definitions grouped by source, and usage totals with a per-book breakdown. Word lookups use the tagged corpus for the displayed edition. When the stored verse and tagged text differ, the server aligns matching spellings in order. Unknown word offsets return 404.
 

@@ -21,7 +21,7 @@ If your checkout is on a network share (SMB, NFS), timings are much slower than 
 ## Making a change
 
 1. Create a branch from `main`.
-2. Make the change. Keep logic that can be tested in pure modules (as `reading-plans.js` and `reference-parser.js` do) and DOM code in the view modules.
+2. Make the change. A new browser module only has to be imported from `app.js` or one of its modules; the server finds it. Keep logic that can be tested in pure modules (as `reading-plans.js` and `reference-parser.js` do) and DOM code in the view modules.
 3. Add or update tests next to the module, in `<module>.test.js`. Tests use `node:test` and `node:assert`, and they must not need `data/bcv.db`. Build a small in-memory SQLite database in the test when you need one.
 4. Run `npm test` and make sure everything passes.
 5. Try the change in a browser. Use the [acceptance checks](docs/app-spec.md#acceptance-checks) that touch your area, and check a phone-width window as well as a desktop one.

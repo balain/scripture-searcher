@@ -11,6 +11,7 @@ const { createCrossSearch, parseCrossRequest, SearchTimeout } = require('./cross
 const { createAlignmentIndex } = require('./nas95-alignments');
 const { createSessionNotes } = require('./session-notes-store');
 const { matchesTag, precompress, sendBody, weakTag } = require('./http-cache');
+const { findBrowserModules } = require('./browser-modules');
 
 const port = process.env.PORT || 3000;
 const dbPath = process.env.BIBLE_DB_PATH || join(__dirname, 'data', 'bcv.db');
@@ -134,23 +135,7 @@ function refreshReader() {
   }
   assets = new Map([
     ['/', [Buffer.from(indexHtml), 'text/html']],
-    ['/app.js', [readFileSync(join(__dirname, 'app.js')), 'text/javascript']],
-    ['/session-notes.js', [readFileSync(join(__dirname, 'session-notes.js')), 'text/javascript']],
-    ['/translations.js', [readFileSync(join(__dirname, 'translations.js')), 'text/javascript']],
-    ['/passage-expansion.js', [readFileSync(join(__dirname, 'passage-expansion.js')), 'text/javascript']],
-    ['/reference-parser.js', [readFileSync(join(__dirname, 'reference-parser.js')), 'text/javascript']],
-    ['/history.js', [readFileSync(join(__dirname, 'history.js')), 'text/javascript']],
-    ['/preference-migration.js', [readFileSync(join(__dirname, 'preference-migration.js')), 'text/javascript']],
-    ['/picker-geometry.js', [readFileSync(join(__dirname, 'picker-geometry.js')), 'text/javascript']],
-    ['/picker.js', [readFileSync(join(__dirname, 'picker.js')), 'text/javascript']],
-    ['/interlinear-view.js', [readFileSync(join(__dirname, 'interlinear-view.js')), 'text/javascript']],
-    ['/word-dialogs.js', [readFileSync(join(__dirname, 'word-dialogs.js')), 'text/javascript']],
-    ['/cross-reference-panel.js', [readFileSync(join(__dirname, 'cross-reference-panel.js')), 'text/javascript']],
-    ['/offline.js', [readFileSync(join(__dirname, 'offline.js')), 'text/javascript']],
-    ['/annotations.js', [readFileSync(join(__dirname, 'annotations.js')), 'text/javascript']],
-    ['/reading-plans.js', [readFileSync(join(__dirname, 'reading-plans.js')), 'text/javascript']],
-    ['/reading-plan-view.js', [readFileSync(join(__dirname, 'reading-plan-view.js')), 'text/javascript']],
-    ['/past-searches.js', [readFileSync(join(__dirname, 'past-searches.js')), 'text/javascript']],
+    ...findBrowserModules(__dirname).map((file) => ['/' + file, [readFileSync(join(__dirname, file)), 'text/javascript']]),
     ['/styles.css', [readFileSync(join(__dirname, 'styles.css')), 'text/css']],
     ['/manifest.webmanifest', [readFileSync(join(__dirname, 'manifest.webmanifest')), 'application/manifest+json']],
     ['/icons/icon-180.png', [readFileSync(join(__dirname, 'icons', 'icon-180.png')), 'image/png']],

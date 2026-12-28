@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The server finds the browser modules to serve by following imports from `app.js`, so a new module no longer has to be listed in `server.js`. Startup refuses to serve a test or server file that the page imports. (#16)
 - Passage text now defaults to 18 px instead of 12 px. Readers who kept the old 12 px default get the new size, and any other size they chose stays. The iOS app still defaults to 12 points. (#11)
 - Cross-references leave out links that OpenBible.info users voted down (negative votes), in the list, the book chart and the verse counts. Links with zero votes stay. Chapters saved for offline reading are refreshed once so their counts match. (#7)
 - The minimum Node.js version is now 22.16. Earlier versions of `node:sqlite` have no FTS5, so Text and Cross search fail on them. (#18)
