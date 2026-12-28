@@ -2,15 +2,18 @@
 import {
   wordLanguages, wordPattern, results, viewModeButtons, interlinearEnglish, interlinearStatus,
   alignmentRelease, showOriginal, showInterlinear, interlinearMode, originalLines,
-  interlinearChapters, alignmentTriggers, restorePreferences, element, nasbOnScreen,
+  interlinearChapters, alignmentTriggers, restorePreferences, nasbOnScreen,
   passageTranslations,
 } from './app.js';
+import { element } from './page-helpers.js';
+import { missingGreekMessage } from './greek-omissions.js';
 
 let interlinearRefresh = 0;
 let interlinearDescription = 0;
 
 function originalText(text, corpus, bookId, { chapter, number }, highlights) {
-  const line = element('p', text ?? 'Text unavailable.', text ? 'original' : 'missing');
+  const absent = corpus === 'GNT' ? missingGreekMessage(bookId, chapter, number) : undefined;
+  const line = element('p', text ?? absent ?? 'Text unavailable.', text ? 'original' : 'missing');
   if (!text) return line;
   [line.lang, line.dir] = wordLanguages[corpus];
   line.dataset.originalText = '';

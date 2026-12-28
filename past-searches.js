@@ -1,7 +1,8 @@
 import { normalizeQuery, historyQuery, historyBookName } from './history.js';
 import {
-  input, pastSearches, db, busy, entryMode, write, element, refreshHistory, runHistoryEntry,
+  input, pastSearches, db, busy, entryMode, write, refreshHistory, runHistoryEntry,
 } from './app.js';
+import { element } from './page-helpers.js';
 
 // The past-entries dropdown under the reference field.
 let pastSearchItems = [];

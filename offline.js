@@ -1,5 +1,5 @@
 import { books } from './reference-parser.js';
-import { plural } from './app.js';
+import { plural } from './page-helpers.js';
 
 // Offline reading: the service worker keeps the app and every chapter read on this device.
 const offlineBook = document.querySelector('#offline-book');

@@ -12,6 +12,7 @@ const { createAlignmentIndex } = require('./nas95-alignments');
 const { createSessionNotes } = require('./session-notes-store');
 const { createMeaningSearch, defaultMeaningPath, loadMeaningIndex } = require('./meaning-index');
 const { matchesTag, precompress, sendBody, weakTag } = require('./http-cache');
+const { findBrowserModules } = require('./browser-modules');
 
 const port = process.env.PORT || 3000;
 const dbPath = process.env.BIBLE_DB_PATH || join(__dirname, 'data', 'bcv.db');
@@ -26,16 +27,16 @@ const books = new Map(db.prepare('SELECT id, name, chapters, testament FROM book
 const { lookUpWord, lookUpUsage, lookUpOccurrences, findWordOffsets, lookUpInterlinearChapter } = createWordLookup(db, books);
 // English translations come from translations.json, limited to those stored in the database.
 const storedTranslations = new Set(db.prepare('SELECT DISTINCT translation FROM verses').all().map(({ translation }) => translation));
-const translations = JSON.parse(readFileSync(join(__dirname, 'translations.json'), 'utf8'))
+const builtins = JSON.parse(readFileSync(join(__dirname, 'translations.json'), 'utf8'))
   .filter(({ id }) => storedTranslations.has(id));
-const translationIds = translations.map(({ id }) => id);
+const translationIds = builtins.map(({ id }) => id);
 if (!translationIds.includes('NASB')) throw new Error('The Bible database has no NASB text.');
 const englishSearches = new Map();
 const getEnglishSearch = (edition = 'NASB') => {
-  if (!englishSearches.has(edition)) englishSearches.set(edition, createIndexedVerseSearch(db, edition));
+  if (!englishSearches.has(edition)) englishSearches.set(edition, createIndexedVerseSearch(imported.has(edition) ? store.db : db, edition));
   return englishSearches.get(edition);
 };
-const searchText = createTextSearch(db, books, getEnglishSearch, translationIds);
+let searchText;
 const indexPath = process.env.CROSS_SEARCH_DB_PATH || defaultIndexPath(dbPath);
 let crossSearchIndex;
 let nas95Alignments;
@@ -44,7 +45,7 @@ try {
 } catch (error) {
   console.error('NAS95 interlinear unavailable:', error.message);
 }
-const verseQuery = db.prepare(`
+const baseQuery = db.prepare(`
   SELECT verse, text
   FROM verses
   WHERE translation = ? AND book_id = ? AND chapter = ? AND verse BETWEEN ? AND ?
@@ -78,6 +79,22 @@ try {
 } catch (error) {
   console.error('Meaning search unavailable:', error.message);
 }
+const { vpnConfig, createAccess } = require('./translation-access');
+const vpn = vpnConfig(process.env);
+const adminKey = process.env.TRANSLATION_ADMIN_KEY;
+if (adminKey && adminKey.length < 32) throw Error('Use at least 32 characters for TRANSLATION_ADMIN_KEY.');
+const authorize = createAccess(adminKey, vpn);
+const storePath = process.env.TRANSLATION_DB_PATH || sourcePath + '.translations';
+const store = adminKey || vpn || require('node:fs').existsSync(storePath)
+  ? require('./translation-store').openStore(storePath, db, verseCounts,
+    new Set([...storedTranslations, 'NAS95', 'LXX', 'WLC'].map((id) => id.toUpperCase()))) : null;
+const imported = new Set();
+const importedQuery = store?.db.prepare('SELECT verse,text FROM verses WHERE translation=? AND book_id=? AND chapter=? AND verse BETWEEN ? AND ? ORDER BY verse');
+const queryFor = (id) => imported.has(id) ? importedQuery : baseQuery;
+const verseQuery = {
+  get: (id, ...args) => queryFor(id).get(id, ...args),
+  iterate: (id, ...args) => queryFor(id).iterate(id, ...args),
+};
 const { lookUpCrossReferences, summarizeChapter } = createCrossReferenceLookup(db, verseCounts, verseQuery, translationIds);
 const serveSessionNotes = createSessionNotes({
   path: process.env.SESSION_NOTES_DB_PATH || join(__dirname, 'data', 'session-notes.sqlite'),
@@ -95,57 +112,72 @@ function escapeAttribute(value) {
 // Scripture API responses change only when the database, the NAS95 alignment, or the server
 // code changes, so one validator covers them all. Browsers revalidate and get 304 otherwise.
 const serverSources = Object.keys(require.cache).filter((file) => file.startsWith(__dirname) && !file.includes('node_modules'));
-const dataTag = weakTag(JSON.stringify([
-  sourcePath, sourceStat.size, sourceStat.mtimeMs, nas95Alignments?.metadata.releaseId ?? null, translations,
-  ...serverSources.sort().map((file) => createHash('sha256').update(readFileSync(file)).digest('hex')),
-]));
+let assets, dataTag;
+// Raise this when chapter or interlinear responses change for the same Scripture data, in shape or
+// in content. Browsers then drop the chapters they saved in the old format.
+const chapterFormat = 2;
+function refreshReader() {
+  const editions = store?.list() ?? [];
+  imported.clear();
+  for (const { id } of editions) imported.add(id);
+  const translations = [...builtins, ...editions];
+  translationIds.splice(0, translationIds.length, ...translations.map(({ id }) => id));
+  englishSearches.clear();
+  searchText = createTextSearch(db, books, getEnglishSearch, translationIds);
+  const scriptureData = [
+    sourcePath, sourceStat.size, sourceStat.mtimeMs, nas95Alignments?.metadata.releaseId ?? null, translations,
+  ];
+  dataTag = weakTag(JSON.stringify([
+    ...scriptureData,
+    ...serverSources.sort().map((file) => createHash('sha256').update(readFileSync(file)).digest('hex')),
+  ]));
 
-const indexHtml = readFileSync(join(__dirname, 'index.html'), 'utf8')
-  .replace('data-verse-counts-url="' + verseCountsBasePath + '"', 'data-verse-counts-url="' + verseCountsPath + '"')
-  .replace('data-nas95-alignment=""', 'data-nas95-alignment="' + (nas95Alignments?.metadata.releaseId ?? '') + '"')
-  .replace('data-translations="[]"', 'data-translations="' + escapeAttribute(JSON.stringify(translations)) + '"')
-  .replace('data-dataset=""', 'data-dataset="' + escapeAttribute(dataTag) + '"')
-  .replace('data-meaning-search=""', 'data-meaning-search="' +
-    (meaningSearch ? escapeAttribute(JSON.stringify({ model: meaningSearch.model, dimensions: meaningSearch.dimensions })) : '') + '"');
-function asset(body, type) {
-  return { body, type, etag: weakTag(body), variants: precompress(body) };
+  const indexHtml = readFileSync(join(__dirname, 'index.html'), 'utf8')
+    .replaceAll('__APP_VERSION__', escapeAttribute(require('./package.json').version))
+    .replace('data-verse-counts-url="' + verseCountsBasePath + '"', 'data-verse-counts-url="' + verseCountsPath + '"')
+    .replace('data-nas95-alignment=""', 'data-nas95-alignment="' + (nas95Alignments?.metadata.releaseId ?? '') + '"')
+    .replace('<!-- translation-manager -->', adminKey ? '<a href="/translations">Manage translations</a>' : '')
+    .replace('data-translations="[]"', () => 'data-translations="' + escapeAttribute(JSON.stringify(translations)) + '"')
+    .replace('data-dataset=""', 'data-dataset="' + escapeAttribute(dataTag) + '"')
+    .replace('data-meaning-search=""', () => 'data-meaning-search="' +
+      (meaningSearch ? escapeAttribute(JSON.stringify({ model: meaningSearch.model, dimensions: meaningSearch.dimensions })) : '') + '"');
+  function asset(body, type) {
+    return { body, type, etag: weakTag(body), variants: precompress(body) };
+  }
+  assets = new Map([
+    ['/', [Buffer.from(indexHtml), 'text/html']],
+    ...findBrowserModules(__dirname).map((file) => ['/' + file, [readFileSync(join(__dirname, file)), 'text/javascript']]),
+    ['/styles.css', [readFileSync(join(__dirname, 'styles.css')), 'text/css']],
+    ['/manifest.webmanifest', [readFileSync(join(__dirname, 'manifest.webmanifest')), 'application/manifest+json']],
+    ['/icons/icon-180.png', [readFileSync(join(__dirname, 'icons', 'icon-180.png')), 'image/png']],
+    ['/icons/icon-192.png', [readFileSync(join(__dirname, 'icons', 'icon-192.png')), 'image/png']],
+    ['/icons/icon-512.png', [readFileSync(join(__dirname, 'icons', 'icon-512.png')), 'image/png']],
+  ].map(([path, [body, type]]) => [path, asset(body, type)]));
+
+
+  // The offline worker carries a version built from every app file and the data validator, so
+  // any release or dataset change installs a new worker, which replaces the saved app files. The
+  // saved chapters have their own version, so they are replaced only when they would be out of date.
+  const offlineFiles = [...assets.keys(), verseCountsPath];
+  const workerTemplate = readFileSync(join(__dirname, 'sw.js'), 'utf8');
+  const workerVersion = weakTag(JSON.stringify([workerTemplate, ...[...assets.values()].map(({ etag }) => etag), dataTag])).slice(3, -1);
+  const chaptersVersion = weakTag(JSON.stringify([chapterFormat, ...scriptureData])).slice(3, -1);
+  const workerBody = Buffer.from(workerTemplate
+    .replace("'__VERSION__'", JSON.stringify(workerVersion))
+    .replace("'__CHAPTERS_VERSION__'", JSON.stringify(chaptersVersion))
+    .replace('__APP_FILES__', JSON.stringify(offlineFiles)));
+  assets.set('/sw.js', asset(workerBody, 'text/javascript'));
+
+  if (adminKey || vpn) {
+    for (const [file, type] of [['translation-guide.html', 'text/html'], ['sample.csv', 'text/csv'],
+      ['sample.tsv', 'text/tab-separated-values'], ['sample.txt', 'text/plain']]) {
+      assets.set('/docs/' + file, asset(readFileSync(join(__dirname, 'docs', file)), type));
+    }
+    assets.set('/translations', asset(readFileSync(join(__dirname, 'translation-manager.html')), 'text/html'));
+    assets.set('/translation-manager.js', asset(readFileSync(join(__dirname, 'translation-manager.js')), 'text/javascript'));
+  }
 }
-const assets = new Map([
-  ['/', [Buffer.from(indexHtml), 'text/html']],
-  ['/app.js', [readFileSync(join(__dirname, 'app.js')), 'text/javascript']],
-  ['/session-notes.js', [readFileSync(join(__dirname, 'session-notes.js')), 'text/javascript']],
-  ['/translations.js', [readFileSync(join(__dirname, 'translations.js')), 'text/javascript']],
-  ['/passage-expansion.js', [readFileSync(join(__dirname, 'passage-expansion.js')), 'text/javascript']],
-  ['/reference-parser.js', [readFileSync(join(__dirname, 'reference-parser.js')), 'text/javascript']],
-  ['/history.js', [readFileSync(join(__dirname, 'history.js')), 'text/javascript']],
-  ['/picker-geometry.js', [readFileSync(join(__dirname, 'picker-geometry.js')), 'text/javascript']],
-  ['/picker.js', [readFileSync(join(__dirname, 'picker.js')), 'text/javascript']],
-  ['/interlinear-view.js', [readFileSync(join(__dirname, 'interlinear-view.js')), 'text/javascript']],
-  ['/word-dialogs.js', [readFileSync(join(__dirname, 'word-dialogs.js')), 'text/javascript']],
-  ['/cross-reference-panel.js', [readFileSync(join(__dirname, 'cross-reference-panel.js')), 'text/javascript']],
-  ['/offline.js', [readFileSync(join(__dirname, 'offline.js')), 'text/javascript']],
-  ['/annotations.js', [readFileSync(join(__dirname, 'annotations.js')), 'text/javascript']],
-  ['/reading-plans.js', [readFileSync(join(__dirname, 'reading-plans.js')), 'text/javascript']],
-  ['/reading-plan-view.js', [readFileSync(join(__dirname, 'reading-plan-view.js')), 'text/javascript']],
-  ['/past-searches.js', [readFileSync(join(__dirname, 'past-searches.js')), 'text/javascript']],
-  ['/meaning-search.js', [readFileSync(join(__dirname, 'meaning-search.js')), 'text/javascript']],
-  ['/styles.css', [readFileSync(join(__dirname, 'styles.css')), 'text/css']],
-  ['/manifest.webmanifest', [readFileSync(join(__dirname, 'manifest.webmanifest')), 'application/manifest+json']],
-  ['/icons/icon-180.png', [readFileSync(join(__dirname, 'icons', 'icon-180.png')), 'image/png']],
-  ['/icons/icon-192.png', [readFileSync(join(__dirname, 'icons', 'icon-192.png')), 'image/png']],
-  ['/icons/icon-512.png', [readFileSync(join(__dirname, 'icons', 'icon-512.png')), 'image/png']],
-].map(([path, [body, type]]) => [path, asset(body, type)]));
-
-
-// The offline worker carries a version built from every app file and the data validator, so
-// any release or dataset change installs a new worker, which replaces the old caches.
-const offlineFiles = [...assets.keys(), verseCountsPath];
-const workerTemplate = readFileSync(join(__dirname, 'sw.js'), 'utf8');
-const workerVersion = weakTag(JSON.stringify([workerTemplate, ...[...assets.values()].map(({ etag }) => etag), dataTag])).slice(3, -1);
-const workerBody = Buffer.from(workerTemplate
-  .replace("'__VERSION__'", JSON.stringify(workerVersion))
-  .replace('__APP_FILES__', JSON.stringify(offlineFiles)));
-assets.set('/sw.js', asset(workerBody, 'text/javascript'));
+refreshReader();
 
 // Meaning search loads its model library from jsDelivr and the model weights from Hugging Face,
 // so the reader page allows those hosts only when the feature is on. The library runs
@@ -249,8 +281,40 @@ function loadCrossSearch() {
   return crossSearchIndex;
 }
 
-http.createServer(async (req, res) => {
+async function handleRequest(req, res, remote = false) {
   const path = req.url.split('?')[0];
+  if (path === '/api/translations') {
+    const reply = (status, body) => sendJson(req, res, status, body, { cacheable: false });
+    const status = authorize(req, remote);
+    if (status.retryAfter) {
+      res.setHeader('Retry-After', String(status.retryAfter));
+      return reply(429, { error: 'Too many failed attempts. Try again in ' + Math.ceil(status.retryAfter / 60) + ' minutes.' });
+    }
+    if (status !== 200) return reply(status, { error: status === 401 ?
+      'Check the administrator key for this connection.' : 'Translation administration is unavailable for this connection.' });
+    try {
+      const chunks = [];
+      let length = 0;
+      for await (const chunk of req) {
+        length += chunk.length;
+        if (length > 16 * 1024 * 1024) return reply(413, { error: 'Request exceeds 16 MiB.' });
+        chunks.push(chunk);
+      }
+      const result = store.run(JSON.parse(Buffer.concat(chunks).toString()));
+      if (result.changed) refreshReader();
+      return reply(200, { ...result, bundled: builtins.map(({ id }) => id) });
+    } catch (error) {
+      return reply(400, { error: error.message });
+    }
+  }
+  const management = path === '/translations' || path === '/translation-manager.js' || path.startsWith('/docs/');
+  if (remote) {
+    if (!vpn.logins.has(req.headers['tailscale-user-login'])) return res.writeHead(403).end();
+    if (path === '/') return res.writeHead(302, { Location: '/translations' }).end();
+    if (!management && path !== '/styles.css') return res.writeHead(404).end();
+  } else if (management && !adminKey) {
+    return res.writeHead(404).end();
+  }
   if (path === '/api/session-notes' || path.startsWith('/api/session-notes/')) {
     try {
       await serveSessionNotes(req, res, path);
@@ -461,6 +525,16 @@ http.createServer(async (req, res) => {
     return;
   }
   sendBody(req, res, 200, { ...headers, 'Content-Type': type.startsWith('image/') ? type : type + '; charset=utf-8' }, body, variants);
-}).listen(port, '127.0.0.1', () => {
+}
+
+if (vpn) {
+  http.createServer((req, res) => handleRequest(req, res, true)).listen(vpn.port, '127.0.0.1', () => {
+    console.log('Translation administration for Tailscale Serve on 127.0.0.1:' + vpn.port);
+  });
+}
+http.createServer(handleRequest).listen(port, '127.0.0.1', () => {
   console.log('listening on http://127.0.0.1:' + port);
+  // Check the cross-language index now, so the first Cross search doesn't wait for the
+  // full-file hash. A failed check is retried on the next Cross search, which returns 503.
+  loadCrossSearch().catch((error) => console.error('Cross-language search unavailable:', error.message));
 });

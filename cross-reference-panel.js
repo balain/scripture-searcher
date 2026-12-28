@@ -2,9 +2,10 @@
 import { books, oldTestamentBookCount } from './reference-parser.js';
 import {
   translationInfo, loadChapter, searchPages, backToSearch, backToCrossReferences, status, results,
-  passagesHeading, crossReferencePanel, miniQuery, busy, setBusy, syncMiniBar, element,
-  setControls, verseLabel, passageTranslations, refreshEnglish, renderPassage, focusReader,
+  passagesHeading, crossReferencePanel, miniQuery, busy, setBusy, syncMiniBar, setControls,
+  passageTranslations, refreshEnglish, renderPassage, focusReader,
 } from './app.js';
+import { element, verseLabel } from './page-helpers.js';
 import { showAnnotation, showExcerptHighlight } from './annotations.js';
 
 let activeCrossReferences;

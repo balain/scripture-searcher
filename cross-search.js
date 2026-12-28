@@ -1,6 +1,6 @@
 const { readVerseKey, verseKey } = require('./cross-index');
 const { parseCrossQuery, QueryError } = require('./cross-query');
-const { splitEnglishWords } = require('./text-search');
+const { groupEnglishWords, splitEnglishWords } = require('./text-search');
 
 const pageSize = 25;
 const timeBudget = Number(process.env.CROSS_SEARCH_TIMEOUT_MS) || 10000;
@@ -25,7 +25,7 @@ function parseCrossRequest(params, books) {
     return { error: 'Choose a valid results page.', field: 'page', offset: 0 };
   }
   try {
-    return { tree: parseCrossQuery(params.get('q') ?? '', splitEnglishWords), bookId, page };
+    return { tree: parseCrossQuery(params.get('q') ?? '', splitEnglishWords, groupEnglishWords), bookId, page };
   } catch (error) {
     if (!(error instanceof QueryError)) throw error;
     return { error: error.message, field: 'q', offset: error.offset };
@@ -150,9 +150,13 @@ function createCrossSearch(db, getEnglishSearch, readVerse, findWordOffsets) {
 
   function hasCoverage(node, key) {
     if (node.edition === 'NAS95') {
-      englishCoverage ??= new Set(db.prepare('SELECT book_id, chapter, verse, text FROM verses ' +
-        "WHERE translation = 'NASB'").all().filter((row) => splitEnglishWords(row.text ?? '').length).map(
-        (row) => verseKey(row.book_id, row.chapter, row.verse)));
+      // Read the NASB one verse at a time, so its whole text is never in memory at once.
+      if (!englishCoverage) {
+        englishCoverage = new Set();
+        for (const row of db.prepare("SELECT book_id, chapter, verse, text FROM verses WHERE translation = 'NASB'").iterate()) {
+          if (splitEnglishWords(row.text ?? '').length) englishCoverage.add(verseKey(row.book_id, row.chapter, row.verse));
+        }
+      }
       return englishCoverage.has(key);
     }
     const available = coverage.get(node.edition, key);

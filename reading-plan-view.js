@@ -1,6 +1,7 @@
 // Today's reading on the empty reader, and Settings → Reading plan. The chosen plan, its start
 // date and the days marked done are kept in localStorage.
-import { form, input, submit, results, busy, setEntryMode, syncClearReferences, element, plural } from './app.js';
+import { form, input, submit, results, busy, setEntryMode, syncClearReferences } from './app.js';
+import { element, plural } from './page-helpers.js';
 import { readingPlans, planStatus } from './reading-plans.js';
 
 const planKey = 'readingPlan';

@@ -1,0 +1,43 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          git merge-base --is-ancestor HEAD origin/main
+          node scripts/release.mjs --notes "$GITHUB_REF_NAME"
+          npm test
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish release and advance production
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          git diff --exit-code
+          test "$(git rev-parse "$tag^{commit}")" = "$(git rev-parse HEAD)"
+          node scripts/release.mjs --notes "$tag" > "$RUNNER_TEMP/notes.md"
+          gh release view "$tag" || gh release create "$tag" --verify-tag --title "Scripture Reader $tag" --notes-file "$RUNNER_TEMP/notes.md"
+          git push origin HEAD:refs/heads/production

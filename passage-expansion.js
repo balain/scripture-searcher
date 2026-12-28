@@ -1,12 +1,12 @@
 // Expanding a verse-range lookup by a few verses at a time, within each chapter.
 export const expansionStep = 5;
 
-// Formats spans the way parseReference labels them: "16-18, 20, 4:2-5".
+// Formats spans the way parseReference labels them: "16-18, 20, 4:2-5". "16ff" runs to the end of the chapter.
 export function formatSpans(spans, chapter = spans[0].startChapter) {
   return spans.map((span) => {
     const { startChapter, start, endChapter, end } = span;
     const label = (startChapter === chapter ? '' : startChapter + ':') + start +
-      (endChapter !== startChapter ? '-' + endChapter + ':' + end : end !== start ? '-' + end : '');
+      (end === null ? 'ff' : endChapter !== startChapter ? '-' + endChapter + ':' + end : end !== start ? '-' + end : '');
     chapter = endChapter;
     return label;
   }).join(', ');

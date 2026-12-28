@@ -8,6 +8,9 @@ import {
   books, oldTestamentBookCount, splitReferences, parseReference, referenceLabel, expandShorthand,
 } from './reference-parser.js';
 import { normalizeQuery, historyQuery, historyText } from './history.js';
+import { migratePreferences, preferenceVersion } from './preference-migration.js';
+import { databaseName, databaseVersion, upgradeDatabase } from './reader-database.js';
+import { element, plural, verseLabel } from './page-helpers.js';
 import {
   pickerState, updatePickerUI, syncVerseWheelVisuals, closePicker, initPicker,
 } from './picker.js';
@@ -156,6 +159,9 @@ const clearReferencesBtn = document.querySelector('#clear-references');
 const submit = form.querySelector('button[type="submit"]');
 const openPickerBtn = document.querySelector('#open-picker');
 const searchBook = document.querySelector('#search-book');
+const relatedFormsBtn = document.querySelector('#related-forms');
+const relatedForms = () => relatedFormsBtn.getAttribute('aria-pressed') === 'true';
+const setRelatedForms = (on) => relatedFormsBtn.setAttribute('aria-pressed', String(on));
 const toggleSearchHelpBtn = document.querySelector('#toggle-search-help');
 const searchHelpPopover = document.querySelector('#search-help-popover');
 const closeSearchHelpBtn = document.querySelector('#close-search-help');
@@ -198,8 +204,6 @@ const sermonMode = document.querySelector('#sermon-mode');
 const clearPassages = document.querySelector('#clear-passages');
 const historyList = document.querySelector('#history-list');
 const historyStatus = document.querySelector('#history-status');
-const clearSelected = document.querySelector('#clear-selected');
-const clearAll = document.querySelector('#clear-all');
 const historyPages = document.querySelectorAll('.history-pages');
 const historyDialog = document.querySelector('#history-dialog');
 const settingsDialog = document.querySelector('#settings-dialog');
@@ -226,12 +230,13 @@ const lookupMini = document.querySelector('#lookup-mini');
 const miniExpandBtn = document.querySelector('#mini-expand');
 const miniModeBadge = document.querySelector('#mini-mode-badge');
 const miniQuery = document.querySelector('#mini-query');
-const preferences = document.querySelector('#preferences');
-const preferenceControls = preferences.querySelectorAll('select, input[type="range"], input[type="checkbox"]');
-const themeOptions = preferences.querySelectorAll('input[name="theme"]');
-const selectionModeOptions = preferences.querySelectorAll('input[name="selectionMode"]');
+// Settings groups its options under Reading and Lookup; both groups hold saved preferences.
+const preferenceGroups = document.querySelectorAll('[data-preferences]');
+const preferenceControls = document.querySelectorAll(
+  '[data-preferences] select, [data-preferences] input[type="range"], [data-preferences] input[type="checkbox"]');
+const themeOptions = document.querySelectorAll('[data-preferences] input[name="theme"]');
+const selectionModeOptions = document.querySelectorAll('[data-preferences] input[name="selectionMode"]');
 const preferenceKey = 'scripture-reader-preferences';
-const datasetKey = 'scripture-reader-dataset';
 const root = document.documentElement;
 
 const pageSize = 25;
@@ -311,10 +316,11 @@ function setEntryMode(mode) {
   clearReferencesBtn.title = clearReferencesBtn.getAttribute('aria-label');
   submit.textContent = searching ? 'Search' : 'Go';
   searchBook.hidden = !searching;
+  relatedFormsBtn.hidden = mode !== 'search';
   toggleSearchHelpBtn.hidden = !searching;
   searchHelp.textContent = cross
     ? 'Same verse. Try GNT:(@πιστεύω >2 @εἰς) AND NAS95:"believe in".'
-    : 'Use double quotes for a phrase.';
+    : 'Use double quotes for a phrase. End a word with * to match its start, as in believ*. Forms also matches endings such as -s, -ed and -ing.';
   editReferences.textContent = searching ? 'Edit search' : 'Edit';
   syncMiniBar();
   // The query model loads quietly once the reader turns to text search, unless they asked the
@@ -327,8 +333,8 @@ function applyPreferences() {
     control.name, control.type === 'checkbox' ? control.checked : control.value,
   ]));
   clearPassages.hidden = !values.sermonMode;
-  const theme = preferences.querySelector('input[name="theme"]:checked').value;
-  selectionMode = preferences.querySelector('input[name="selectionMode"]:checked')?.value || 'prepend';
+  const theme = document.querySelector('[data-preferences] input[name="theme"]:checked').value;
+  selectionMode = document.querySelector('[data-preferences] input[name="selectionMode"]:checked')?.value || 'prepend';
   pickerBubbleScale = Number(values.pickerBubbleSize) / 100;
   root.dataset.theme = theme;
   root.style.setProperty('--verse-size', values.verseSize + 'px');
@@ -353,14 +359,14 @@ function applyPreferences() {
   }
   refreshInterlinear();
   return {
-    ...values, theme, selectionMode, showOriginal, showInterlinear, interlinearMode,
+    ...values, preferenceVersion, theme, selectionMode, showOriginal, showInterlinear, interlinearMode,
     translationOrder: translationChoice.order, translations: translationChoice.selected,
   };
 }
 
 function restorePreferences() {
   try {
-    const saved = JSON.parse(localStorage.getItem(preferenceKey)) ?? {};
+    const saved = migratePreferences(JSON.parse(localStorage.getItem(preferenceKey)) ?? {});
     showOriginal = saved.showOriginal !== false;
     showInterlinear = saved.showInterlinear === true;
     interlinearMode = alignmentRelease && saved.interlinearMode === 'nas95' ? 'nas95' : 'gloss';
@@ -403,7 +409,7 @@ function savePreferences() {
 }
 
 syncClearReferences();
-preferences.addEventListener('input', savePreferences);
+for (const group of preferenceGroups) group.addEventListener('input', savePreferences);
 for (const button of viewModeButtons) {
   button.addEventListener('click', () => {
     const mode = button.dataset.viewMode;
@@ -491,21 +497,9 @@ new ResizeObserver(updateLookupHeight).observe(lookupBar);
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('scripture-reader', 5);
+    const request = indexedDB.open(databaseName, databaseVersion);
     let blocked = false;
-    request.onupgradeneeded = ({ oldVersion }) => {
-      const database = request.result;
-      if (oldVersion === 0) {
-        const history = database.createObjectStore('history', { keyPath: 'label' });
-        history.createIndex('requested', 'requested');
-        database.createObjectStore('passages');
-      } else if (oldVersion < 4) {
-        // Older caches hold only NASB text (or BSB, or lack the Septuagint). Keep the references in history.
-        request.transaction.objectStore('passages').clear();
-      }
-      // Highlights and bookmarks, keyed by `book:chapter:verse`. Clearing history or the cache leaves them.
-      if (oldVersion < 5) database.createObjectStore('annotations', { keyPath: 'ref' });
-    };
+    request.onupgradeneeded = ({ oldVersion }) => upgradeDatabase(request.result, oldVersion);
     request.onblocked = () => {
       blocked = true;
       reject(new Error('Close other Scripture Reader tabs and reload to update the cache.'));
@@ -557,14 +551,11 @@ async function rememberSearch(mode, query, book) {
 }
 
 function historyPage() {
-  const tx = db.transaction(['history', 'passages']);
-  const cache = tx.objectStore('passages');
-  const request = tx.objectStore('history').index('requested').openCursor(null, 'prev');
+  const request = db.transaction('history').objectStore('history').index('requested').openCursor(null, 'prev');
   const entries = [];
   let skip = page * pageSize;
   return new Promise((resolve, reject) => {
     request.onerror = () => reject(request.error);
-    tx.onabort = () => reject(tx.error);
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor || entries.length > pageSize) {
@@ -576,26 +567,10 @@ function historyPage() {
         skip = 0;
         return;
       }
-      const entry = cursor.value;
-      if (entry.mode) {
-        entries.push({ ...entry, cached: false });
-        cursor.continue();
-        return;
-      }
-      const key = cache.getKey(entry.label);
-      key.onsuccess = () => {
-        entries.push({ ...entry, cached: key.result !== undefined });
-        cursor.continue();
-      };
+      entries.push(cursor.value);
+      cursor.continue();
     };
   });
-}
-
-function element(tag, content, className) {
-  const node = document.createElement(tag);
-  if (content !== undefined) node.textContent = content;
-  if (className) node.className = className;
-  return node;
 }
 
 function setControls() {
@@ -608,6 +583,7 @@ function setControls() {
   clearReferencesBtn.disabled = busy;
   entryModeSelect.disabled = busy;
   searchBook.disabled = busy;
+  relatedFormsBtn.disabled = busy;
   backToSearch.disabled = busy;
   backToCrossReferences.disabled = busy;
   searchPrevious.disabled = busy || !activeSearch || activeSearch.page === 1;
@@ -620,9 +596,6 @@ function setControls() {
   pickerWholeChapterBtn.disabled = busy;
   pickerCommitBtn.disabled = busy;
   for (const control of historyList.querySelectorAll('button, input')) control.disabled = busy;
-  for (const control of historyList.querySelectorAll('input[data-uncached]')) control.disabled = true;
-  clearSelected.disabled = busy || !historyList.querySelector('input:checked');
-  clearAll.disabled = busy || clearAll.dataset.empty === 'true' || !db;
   undoDelete.hidden = !deletedEntry;
   undoDelete.disabled = busy;
   clearHistory.disabled = busy || clearHistory.dataset.empty !== 'false' || !db;
@@ -639,34 +612,23 @@ async function refreshHistory() {
     page = 0;
     entries = await historyPage();
   }
-  const total = await requestResult(db.transaction('passages').objectStore('passages').count());
   for (const pages of historyPages) {
     pages.dataset.more = String(entries.length > pageSize);
     pages.hidden = page === 0 && entries.length <= pageSize;
   }
-  clearAll.dataset.empty = String(total === 0);
   clearHistory.dataset.empty = String(!entries.length);
   const rows = [];
   const manageRows = [];
   historyEntries = new Map();
   for (const entry of entries.slice(0, pageSize)) {
-    const { label, cached, mode } = entry;
+    const { label, mode } = entry;
     const text = historyText(entry);
     historyEntries.set(label, entry);
     const row = element('li');
     const button = element('button', text);
     button.type = 'button';
     button.dataset.history = label;
-    if (mode) {
-      row.append(element('span'), button, element('small', mode === 'cross' ? 'Cross search' : 'Text search'));
-    } else {
-      const checkbox = element('input');
-      checkbox.type = 'checkbox';
-      checkbox.value = label;
-      checkbox.setAttribute('aria-label', 'Select ' + label);
-      if (!cached) checkbox.dataset.uncached = '';
-      row.append(checkbox, button, element('small', cached ? 'Cached' : 'Uncached'));
-    }
+    row.append(element('span'), button, element('small', mode === 'cross' ? 'Cross search' : mode ? 'Text search' : 'Passage'));
     rows.push(row);
     const manageRow = element('li');
     const remove = element('button', 'Delete');
@@ -733,10 +695,6 @@ function appendMarkedText(node, text, searchRanges, differenceRanges) {
     }
     node.append(part);
   }
-}
-
-function verseLabel(bookId, chapter, start, end = start) {
-  return books[bookId - 1][1] + ' ' + chapter + ':' + start + (end > start ? '–' + end : '');
 }
 
 function searchWordOffsets(match, display) {
@@ -1093,7 +1051,6 @@ function renderPassage(reference, verses, {
 
 const passageExpansions = new WeakMap();
 const verseRef = (bookId, chapter, number) => [bookId, chapter, number].join(':');
-const plural = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
 
 async function attachPassageExpansion(passage, reference) {
   if (reference.spans.some((span) => span.end === null)) return;
@@ -1217,23 +1174,18 @@ async function expandPassage(passage, control) {
     try {
       const previous = await requestResult(db.transaction('history').objectStore('history').get(previousLabel));
       await new Promise((resolve, reject) => {
-        const tx = db.transaction(['history', 'passages'], 'readwrite');
+        const tx = db.transaction('history', 'readwrite');
         tx.oncomplete = resolve;
         tx.onabort = () => reject(tx.error);
         const history = tx.objectStore('history');
-        const cache = tx.objectStore('passages');
         // Keep the old entry while another passage on screen still shows that range.
         const stillShown = [...results.querySelectorAll(':scope > .passage')]
           .some((other) => {
             const reference = passageExpansions.get(other)?.reference;
             return reference && taggedLabel(reference) === previousLabel;
           });
-        if (!stillShown) {
-          history.delete(previousLabel);
-          cache.delete(previousLabel);
-        }
+        if (!stillShown) history.delete(previousLabel);
         history.put({ label: nextLabel, requested: previous?.requested ?? Date.now() });
-        cache.put(verses, nextLabel);
       });
       await refreshHistory();
     } catch {
@@ -1369,12 +1321,14 @@ function applyUrl() {
       const book = books[Number(params.get('book')) - 1] ? params.get('book') : '';
       const edition = translationIds.includes(params.get('edition')) ? params.get('edition') : undefined;
       const query = params.get('q');
+      const forms = mode === 'search' && params.get('forms') === 'related' ? 'related' : 'exact';
+      setRelatedForms(forms === 'related');
       setEntryMode(mode);
       input.value = query;
       searchBook.value = book;
       syncClearReferences();
       syncMiniBar(query);
-      runSearch({ query: mode === 'cross' ? query : query.trim(), book, page, mode, edition });
+      runSearch({ query: mode === 'cross' ? query : query.trim(), book, page, mode, edition, forms });
     } else {
       showStart();
     }
@@ -1548,9 +1502,14 @@ async function showSimilarPassages(ref, label) {
   }
 }
 
-async function runSearch({ query, book, page = 1, mode = 'search', edition = primaryTranslation() }, paging = false) {
+async function runSearch({ query, book, page = 1, mode = 'search', edition = primaryTranslation(), forms = 'exact' }, paging = false) {
   if (busy) return;
-  if (query.trim()) recordUrl({ q: query, mode: mode === 'cross' ? 'cross' : 'text', book, edition: mode === 'cross' ? '' : edition, page });
+  if (query.trim()) {
+    recordUrl({
+      q: query, mode: mode === 'cross' ? 'cross' : 'text', book, edition: mode === 'cross' ? '' : edition,
+      forms: mode === 'search' && forms === 'related' ? 'related' : '', page,
+    });
+  }
   revealReader();
   resetCrossReferenceView();
   if (!paging) {
@@ -1578,6 +1537,7 @@ async function runSearch({ query, book, page = 1, mode = 'search', edition = pri
     const params = new URLSearchParams({ q: query, page });
     if (book) params.set('book', book);
     if (!cross) params.set('edition', edition);
+    if (!cross && forms === 'related') params.set('forms', 'related');
     const timeout = AbortSignal.timeout(12000);
     const signal = controller ? AbortSignal.any([timeout, controller.signal]) : timeout;
     const response = await fetch((cross ? '/api/cross-search?' : '/api/search?') + params, { signal });
@@ -1589,7 +1549,7 @@ async function runSearch({ query, book, page = 1, mode = 'search', edition = pri
     if (!response.ok) throw new Error('Search failed');
     const data = await response.json();
     if (controller?.signal.aborted) return;
-    activeSearch = { ...data, query, book, mode };
+    activeSearch = { ...data, query, book, mode, forms: data.forms ?? forms };
     renderSearchResults();
     if (!paging) rememberSearch(mode, query, book);
   } catch (error) {
@@ -1628,12 +1588,6 @@ async function openSearchMatch(button) {
     setControls();
     if (button.isConnected) button.focus();
   }
-}
-
-// A cached passage is reused only if it holds every translation the reader can switch to.
-function hasAllTranslations(verses) {
-  const texts = verses.filter((verse) => verse.english && typeof verse.english === 'object');
-  return texts.length > 0 && texts.every(({ english }) => translationIds.every((id) => id in english));
 }
 
 async function runLookup(raw) {
@@ -1693,31 +1647,20 @@ async function runLookup(raw) {
     if (db) {
       try {
         await write('history', (store) => store.put({ label, requested: requested + Math.max(0, inputs.length - seen.size) }));
-        verses = await requestResult(db.transaction('passages').objectStore('passages').get(label));
-        if (verses && !hasAllTranslations(verses)) verses = undefined;
       } catch {
         storageError = true;
       }
     }
-    if (!verses) {
-      try {
-        verses = await loadPassage(reference, chapters);
-      } catch (error) {
-        failed++;
-        const message = error.name === 'TimeoutError' || error instanceof TypeError || error instanceof SyntaxError
-          ? connectionMessage(error, 'This chapter isn’t saved on this device yet.') ??
-            'Could not load the passage from the Bible database. Try again.'
-          : error.message;
-        results.append(element('p', label + ' — ' + message, 'error'));
-        continue;
-      }
-      if (db) {
-        try {
-          await write('passages', (store) => store.put(verses, label));
-        } catch {
-          storageError = true;
-        }
-      }
+    try {
+      verses = await loadPassage(reference, chapters);
+    } catch (error) {
+      failed++;
+      const message = error.name === 'TimeoutError' || error instanceof TypeError || error instanceof SyntaxError
+        ? connectionMessage(error, 'This chapter isn’t saved on this device yet.') ??
+          'Could not load the passage from the Bible database. Try again.'
+        : error.message;
+      results.append(element('p', label + ' — ' + message, 'error'));
+      continue;
     }
     const passage = renderPassage(reference, verses);
     passage.dataset.lookup = label;
@@ -1786,10 +1729,11 @@ form.addEventListener('submit', (event) => {
   if (entryMode === 'reference' && /^["“”]/.test(value)) setEntryMode('search');
   syncMiniBar(value);
   setSearchHelpOpen(false);
-  if (entryMode === 'search') runSearch({ query: value.trim(), book: searchBook.value });
+  if (entryMode === 'search') runSearch({ query: value.trim(), book: searchBook.value, forms: relatedForms() ? 'related' : 'exact' });
   else if (entryMode === 'cross') runSearch({ query: value, book: searchBook.value, mode: 'cross' });
   else runLookup(value);
 });
+relatedFormsBtn.addEventListener('click', () => setRelatedForms(!relatedForms()));
 entryModeSelect.addEventListener('change', () => {
   closePicker();
   setEntryMode(entryModeSelect.value);
@@ -1864,6 +1808,7 @@ backToSearch.addEventListener('click', () => {
     setEntryMode(activeSearch.mode);
     input.value = activeSearch.query;
     searchBook.value = activeSearch.book;
+    setRelatedForms(activeSearch.forms === 'related');
     syncClearReferences();
   }
   renderSearchResults();
@@ -1935,15 +1880,6 @@ function runHistoryEntry(entry) {
 }
 
 initPastSearches();
-clearSelected.addEventListener('click', () => changeHistory(async () => {
-  const selection = [...historyList.querySelectorAll('input:checked')];
-  await write('passages', (store) => selection.forEach((checkbox) => store.delete(checkbox.value)));
-  return 'Cleared ' + selection.length + (selection.length === 1 ? ' cached passage.' : ' cached passages.');
-}));
-clearAll.addEventListener('click', () => changeHistory(async () => {
-  await write('passages', (store) => store.clear());
-  return 'Cache cleared. History is still available.';
-}));
 for (const pages of historyPages) {
   const feedback = pages.closest('dialog') === settingsDialog ? manageStatus : historyStatus;
   pages.addEventListener('click', (event) => {
@@ -1976,7 +1912,7 @@ manageList.addEventListener('click', async (event) => {
 });
 
 clearHistory.addEventListener('click', async () => {
-  if (!confirm('Clear all history? This cannot be undone. Cached passages are kept.')) return;
+  if (!confirm('Clear all history? This cannot be undone. Saved chapters, highlights, bookmarks and notes are kept.')) return;
   await changeHistory(async () => {
     await write('history', (store) => store.clear());
     deletedEntry = undefined;
@@ -2020,22 +1956,6 @@ const { revealReader } = initSessionNotes({
 
 loadVerseCounts().catch(() => {});
 
-// Passages cached before the Bible database changed would show the old text, so the passage
-// cache is emptied when the server reports a new dataset. History stays.
-async function dropPassagesFromOldDataset() {
-  const dataset = document.documentElement.dataset.dataset;
-  let previous;
-  try {
-    previous = localStorage.getItem(datasetKey);
-  } catch {
-    return;
-  }
-  if (!dataset || previous === dataset) return;
-  // With no marker yet, the cache may predate this check, so it is emptied once too.
-  await write('passages', (store) => store.clear());
-  localStorage.setItem(datasetKey, dataset);
-}
-
 initOffline();
 initAnnotations();
 initReadingPlans();
@@ -2044,7 +1964,11 @@ busy = true;
 setControls();
 try {
   db = await openDatabase();
-  await dropPassagesFromOldDataset();
+  try {
+    localStorage.removeItem('scripture-reader-dataset');
+  } catch {
+    // The marker only mattered to the passage store that version 6 removed.
+  }
   await loadAnnotations().then(renderBookmarks, () => {});
   await refreshHistory();
 } catch (error) {
@@ -2066,16 +1990,16 @@ export {
   pickerWholeChapterBtn, pickerCommitBtn, pickerCloseBtn, pickerStepButtons, pickerBooksGrid,
   pickerChaptersGrid, pickerVersesGrid, pickerBooksCol, pickerChaptersCol, pickerVersesCol,
   chapterWheel, busy, selectionMode, pickerBubbleScale, entryMode, selectionModeVerb,
-  syncClearReferences, setEntryMode, setToolbarCollapsed, element, setControls, runLookup,
+  syncClearReferences, setEntryMode, setToolbarCollapsed, setControls, runLookup,
   wordLanguages, wordPattern, results, viewModeButtons, interlinearEnglish, interlinearStatus,
   alignmentRelease, showOriginal, showInterlinear, interlinearMode, originalLines,
   interlinearChapters, alignmentTriggers, restorePreferences, nasbOnScreen, passageTranslations,
   primaryTranslation, dictionaryNames, loadPassage, wordDialog, wordForm, wordContext, wordStatus,
   wordDetails, wordOccurrences, wordOccurrencesContext, wordOccurrencesStatus,
   wordOccurrencesTable, occurrenceResults, occurrenceResultsContext, occurrenceResultsStatus,
-  occurrenceResultsList, occurrenceResultsPages, verseLabel, englishTexts, showOccurrences,
+  occurrenceResultsList, occurrenceResultsPages, englishTexts, showOccurrences,
   translationInfo, searchPages, backToSearch, backToCrossReferences, status, passagesHeading,
   crossReferencePanel, miniQuery, setBusy, syncMiniBar, refreshEnglish, renderPassage,
-  focusReader, plural, submit, historyDialog, db, requestResult, write, pastSearches,
+  focusReader, submit, historyDialog, db, requestResult, write, pastSearches,
   refreshHistory, runHistoryEntry,
 };

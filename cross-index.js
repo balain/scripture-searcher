@@ -11,9 +11,14 @@ function readVerseKey(key) {
   return { bookId: key >>> 16, chapter: (key >>> 8) & 255, verse: key & 255 };
 }
 
+// The server checks the whole database in the background after startup. Hashing is synchronous
+// per chunk, so small chunks keep each pause of the event loop short (about a millisecond for
+// 512 KiB) and keep memory low, while other requests run between them.
+const hashChunkSize = 512 * 1024;
+
 async function hashFile(path) {
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path, { highWaterMark: 8 * 1024 * 1024 })) hash.update(chunk);
+  for await (const chunk of createReadStream(path, { highWaterMark: hashChunkSize })) hash.update(chunk);
   return hash.digest('hex');
 }
 
@@ -39,4 +44,4 @@ async function attachCrossIndex(db, source, sourceStat, indexPath) {
   }
 }
 
-module.exports = { attachCrossIndex, defaultIndexPath, hashFile, indexVersion, readVerseKey, verseKey };
+module.exports = { attachCrossIndex, defaultIndexPath, hashChunkSize, hashFile, indexVersion, readVerseKey, verseKey };

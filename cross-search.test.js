@@ -116,3 +116,32 @@ test('uses positional matches, verified exclusions and canonical paging', async 
     /does not match/);
   assert.equal(other.prepare("SELECT count(*) AS count FROM pragma_database_list WHERE name='cross_search'").get().count, 0);
 });
+
+test('an unquoted NAS95 word with an apostrophe is one phrase term', () => {
+  const nas95 = (q) => parse(q).tree.right.groups;
+  assert.deepEqual(nas95("GNT:λόγος AND NAS95:(God's word)"), [['God', 's'], ['word']]);
+  assert.deepEqual(nas95('GNT:λόγος AND NAS95:God’s'), [['God', 's']]);
+  assert.deepEqual(nas95("GNT:λόγος AND NAS95:Jesus'"), [['Jesus']]);
+});
+
+test('the index check hashes in small chunks and starts when the server does', async (context) => {
+  const { createHash } = require('node:crypto');
+  const { writeFileSync } = require('node:fs');
+  const { hashChunkSize, hashFile } = require('./cross-index');
+  const directory = mkdtempSync(join(tmpdir(), 'cross-hash-test-'));
+  context.after(() => rmSync(directory, { force: true, recursive: true }));
+  const file = join(directory, 'data.bin');
+  const body = Buffer.alloc(3 * hashChunkSize + 17, 7);
+  writeFileSync(file, body);
+  assert.equal(await hashFile(file), createHash('sha256').update(body).digest('hex'));
+  assert.ok(hashChunkSize <= 1024 * 1024, 'chunks stay small so requests run between them');
+
+  let ticks = 0;
+  const timer = setInterval(() => ticks++, 0);
+  await hashFile(file);
+  clearInterval(timer);
+  assert.ok(ticks > 0, 'other work runs while the file is hashed');
+
+  const server = require('node:fs').readFileSync(join(__dirname, 'server.js'), 'utf8');
+  assert.match(server, /listen\(port, '127\.0\.0\.1', \(\) => \{[^}]*loadCrossSearch\(\)\.catch/s);
+});

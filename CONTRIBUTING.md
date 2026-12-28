@@ -4,7 +4,7 @@ Thanks for helping. This guide covers setting up, the project's conventions, and
 
 ## Getting set up
 
-1. Install Node.js 22.13 or later. There is nothing to `npm install`.
+1. Install Node.js 22.16 or later. Earlier versions of `node:sqlite` lack full-text search (FTS5). There is nothing to `npm install`.
 2. Get a copy of the Bible database and put it at `data/bcv.db`, or point `BIBLE_DB_PATH` at it. The repository doesn't include it because it holds licensed texts. You need it to run the server, but not to run the tests.
 3. Start the server with `node server.js` and open <http://127.0.0.1:3000>.
 
@@ -21,7 +21,7 @@ If your checkout is on a network share (SMB, NFS), timings are much slower than 
 ## Making a change
 
 1. Create a branch from `main`.
-2. Make the change. Keep logic that can be tested in pure modules (as `reading-plans.js` and `reference-parser.js` do) and DOM code in the view modules.
+2. Make the change. A new browser module only has to be imported from `app.js` or one of its modules; the server finds it. Keep logic that can be tested in pure modules (as `reading-plans.js` and `reference-parser.js` do) and DOM code in the view modules.
 3. Add or update tests next to the module, in `<module>.test.js`. Tests use `node:test` and `node:assert`, and they must not need `data/bcv.db`. Build a small in-memory SQLite database in the test when you need one.
 4. Run `npm test` and make sure everything passes.
 5. Try the change in a browser. Use the [acceptance checks](docs/app-spec.md#acceptance-checks) that touch your area, and check a phone-width window as well as a desktop one.
@@ -40,7 +40,17 @@ The production target is a small VPS with 1 GB of RAM. Avoid loading whole table
 
 ### Caching
 
-API responses and static files use ETags, and the browser keeps an offline cache. If you change the shape of a cached response, make sure stale cached copies are ignored or migrated. See [Compression and caching](docs/app-spec.md#compression-and-caching).
+API responses and static files use ETags, and the browser keeps an offline cache. If you change the shape of a cached response, make sure stale cached copies are ignored or migrated. Chapters saved for offline reading outlast app updates, so raise `chapterFormat` in `server.js` when chapter or interlinear responses change in shape or content for the same database. See [Compression and caching](docs/app-spec.md#compression-and-caching).
+
+## Commits and changelog
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages, such as `feat(reader): add a font size control` or `fix(search): preserve quoted phrases`.
+
+After each meaningful commit, add a short entry under **Unreleased** in the [changelog](CHANGELOG.md). Link the short hash to the full GitHub commit URL in a follow-up documentation commit once the hash is final. Skip merge-only and changelog-only commits.
+
+Follow [Keep a Changelog](https://keepachangelog.com/) and use only the categories that apply — Added, Changed, Deprecated, Removed, Fixed, and Security. Put the newest entries first in each category.
+
+At release time, move the entries under a heading like `## [1.2.0] - YYYY-MM-DD` and leave an empty Unreleased section at the top.
 
 ## Pull requests
 
@@ -58,3 +68,19 @@ Please don't report security problems, such as a way around the Session Notes ke
 ## License
 
 By contributing, you agree that your contributions are licensed under the project's [MIT License](LICENSE).
+
+## Publishing a release
+
+Commit the Unreleased notes and push main to the gh remote. From a clean, up-to-date main checkout, run one command on demand.
+
+- `npm run release -- patch` for fixes
+- `npm run release -- minor` for new compatible features
+- `npm run release -- major` for breaking changes
+
+The command updates package.json and the iOS marketing version, dates the changelog in UTC, runs tests, commits, and pushes main and an annotated tag atomically. If the push fails, inspect the remote before retrying the same push. The iOS upload and build number remain separate.
+
+The [Release workflow](.github/workflows/release.yml) tests stable tags matching the package and latest changelog entry on main. It publishes those notes to GitHub Releases and advances the production branch. Reserve that branch for automation. A main push alone never deploys. Rerun a failed workflow after resolving infrastructure problems.
+
+The VPS runs a copy of [deploy.sh](scripts/deploy.sh) from outside the checkout every minute. Install updates to that copy separately. It requires a clean tracked checkout in ~/www, read access to origin, Node, curl, flock and noninteractive permission to restart myapp. It checks the tag and main ancestry, checks out the exact commit, restarts myapp, and verifies both version labels on port 3000. Inspect ~/.reader-deploy.log for the result.
+
+A failed health check restores the prior code and records the failed commit in ~/.reader-deploy-failed. Move that file aside to retry after fixing the problem, or publish a corrective patch. For manual rollback, pause the reader-deploy cron entry before checking out an earlier tag and restarting myapp. Resume after publishing a corrective release. Code rollback does not restore databases.

@@ -20,7 +20,7 @@ It runs as a web app (installable as a PWA, with offline reading) served by a si
 
 ## Requirements
 
-- **Node.js 22.13 or later**, for the built-in `node:sqlite` module. There are no npm dependencies and no build step.
+- **Node.js 22.16 or later**, for the built-in `node:sqlite` module with full-text search (FTS5). There are no npm dependencies and no build step.
 - **The Bible database, `data/bcv.db`** (about 359 MiB). It is not in this repository because it holds licensed texts. Provision it separately. The expected schema is in the [SQLite contract](docs/app-spec.md#sqlite-contract).
 
 ## Quick start
@@ -29,6 +29,7 @@ It runs as a web app (installable as a PWA, with offline reading) served by a si
 git clone https://github.com/balain/awsu7.git
 cd awsu7
 mkdir -p data && cp /path/to/bcv.db data/bcv.db
+node scripts/check-database.js   # optional: looks for known text and tagging problems
 node build-cross-index.js   # optional: enables Cross-language search
 node server.js
 ```
@@ -78,6 +79,32 @@ Meaning search is optional. It needs one file of verse vectors, built once on yo
 
 5. **Rebuild** after replacing the database if the server logs that the index no longer matches the NASB text. Until then meaning search stays off and everything else works.
 
+## Manage English translations
+
+See the [Translation Management Guide](docs/translation-guide.html) for a walkthrough, book codes, troubleshooting and recovery. Open it from **Manage translations → Translation Management Guide** or open the HTML file locally. Download example files in [CSV](docs/sample.csv), [TSV](docs/sample.tsv) or [plain text](docs/sample.txt).
+
+Set `TRANSLATION_ADMIN_KEY` to a dedicated random key of at least 32 characters (for example, generate one with `openssl rand -hex 32`) in the server environment and restart once. Keep the key private. Open the reader directly at <http://127.0.0.1:3000>, then **Settings → English translations → Manage translations**. Exclude `/api/translations` from reverse proxy routes. Removing the key disables local administration while keeping published translations available to readers.
+
+1. Enter the key and choose **Add a translation**. Provide a unique uppercase ID, name, link, credit and optional edition. Use texts you have permission to serve and cache.
+2. Load or paste UTF-8 CSV or TSV with four columns in order (`book,chapter,verse,text`, optional header), or plain text like `John 3:16 Example text`. Use one physical line per verse, with no markup. Quote CSV text containing commas and double embedded quotes. The JSON request limit is 16 MiB.
+3. Choose **Check and preview**. Correct flagged lines in the editor. Review the sample and missing ranges, including any intentional omissions, then publish. Check a reference with the new tag and run Text search with the edition first in Settings.
+4. Choose an imported edition to edit registration, replace its entire text or remove it. Keep source files for recovery. **Validate databases** runs SQLite integrity and foreign key checks on both databases and verifies the imported index. Run it during quiet periods because checks and imports can pause requests.
+
+The app stores registrations, verses and full-text search in `TRANSLATION_DB_PATH` (default `<resolved Bible database path>.translations`). Use a distinct, writable local file and one server process. Include it in stopped-server backups. Built-in translations remain read-only. No cross-language rebuild is needed for imports.
+
+### Remote administration over Tailscale Serve
+
+The optional VPN manager uses a separate loopback listener. Keep the public proxy pointed only at the normal reader. Choose an unused HTTPS port on the Tailscale node and check existing routes with `tailscale serve status`. For example, set these service environment variables, substituting the node’s actual DNS name, your Tailscale login and a fresh secret generated with `openssl rand -hex 32`.
+
+```ini
+TRANSLATION_VPN_ORIGIN=https://reader.example.ts.net:8443
+TRANSLATION_VPN_USERS=admin@example.org
+TRANSLATION_VPN_KEY=<separate-random-secret>
+TRANSLATION_VPN_PORT=3100
+```
+
+Restart the app. On the same host run `tailscale serve --bg --https=8443 http://127.0.0.1:3100`. Open the configured HTTPS origin from an authorized user’s untagged device and enter the VPN key. See the [guide](docs/translation-guide.html#vpn) for verification and shutdown and the [Serve CLI reference](https://tailscale.com/docs/reference/tailscale-cli/serve) for port options.
+
 ## Operations
 
 - **Health check.** Request `/` and `/api/chapters/1/1`.
@@ -104,6 +131,7 @@ The tests use Node's built-in test runner and need neither the database nor any 
 | `server.js` | HTTP server and API |
 | `build-cross-index.js` | Builds the cross-language search index |
 | `build-meaning-index.js` | Builds the optional meaning-search index |
+| `scripts/check-database.js`, `scripts/repair-database.js` | Check the Bible database, and write a corrected copy |
 | `scripts/` | Maintenance scripts |
 | `docs/` | Specifications and design notes |
 | `ios/` | SwiftUI client |

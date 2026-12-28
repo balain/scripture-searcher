@@ -57,6 +57,34 @@ test('cross-reference pages preserve ranges, rank, and unfiltered book counts', 
   });
 });
 
+test('links users voted down are left out of the list, the book chart and the counts', (context) => {
+  const db = new DatabaseSync(':memory:');
+  context.after(() => db.close());
+  db.exec(`
+    CREATE TABLE cross_refs (
+      source_book_id INTEGER, source_chapter INTEGER, source_verse INTEGER,
+      target_book_id INTEGER, target_chapter INTEGER, target_verse_start INTEGER,
+      target_verse_end INTEGER, votes INTEGER
+    );
+    INSERT INTO cross_refs VALUES
+      (1, 1, 1, 2, 1, 1, NULL, 7),
+      (1, 1, 1, 2, 1, 2, NULL, 0),
+      (1, 1, 1, 2, 1, 3, NULL, NULL),
+      (1, 1, 1, 1, 1, 2, NULL, -86),
+      (1, 1, 1, 2, 1, 4, NULL, -1),
+      (1, 1, 1, 2, 1, 4, NULL, 3),
+      (1, 1, 1, 2, 1, 5, NULL, -2),
+      (1, 1, 1, 2, 1, 5, NULL, -9);
+  `);
+  const verseQuery = db.prepare('SELECT NULL AS text WHERE ? AND ? AND ? AND ? AND ?');
+  const { lookUpCrossReferences: lookup, summarizeChapter } = createCrossReferenceLookup(db, [[3], [5]], verseQuery);
+  const { body } = lookup(1, 1, 1, new URLSearchParams());
+  assert.equal(body.total, 4);
+  assert.deepEqual(body.books, [{ bookId: 2, count: 4 }]);
+  assert.deepEqual(body.targets.map(({ startVerse }) => startVerse), [1, 4, 2, 3]);
+  assert.deepEqual(summarizeChapter(1, 1), { 1: { total: 4, bookCount: 1 } });
+});
+
 test('lookup reports unavailable data when the cross-reference table is absent', (context) => {
   const db = new DatabaseSync(':memory:');
   context.after(() => db.close());
