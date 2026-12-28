@@ -19,13 +19,9 @@ const reviewedLemmas = new Map([
   ['Καλός', 'G2570H'], // Fair Havens, Acts 27:8
 ]);
 
-// Reviewed exceptions, as book:chapter:verse. The edition of the Greek text leaves these verses out,
-// or prints them inside another verse (Acts 19:41).
-const versesWithoutGreek = new Set(`
-  40:17:21 40:18:11 40:23:14 41:7:16 41:9:44 41:9:46 41:11:26 41:15:28 42:17:36 42:23:17 43:5:4 43:7:53
-  43:8:1 43:8:2 43:8:3 43:8:4 43:8:5 43:8:6 43:8:7 43:8:8 43:8:9 43:8:10 43:8:11
-  44:8:37 44:15:34 44:19:41 44:24:7 44:28:29 45:16:25 45:16:26 45:16:27
-`.trim().split(/\s+/));
+// Reviewed exceptions: verses the Greek edition leaves out or prints inside another verse.
+// The reader shows a note for them, so the list lives beside that note.
+const { versesWithoutGreek } = require('../greek-omissions.js');
 const emptyVerses = new Set(`
   Heb:16:7:68 LEB:16:7:68 LEB:40:17:21 LEB:40:18:11 LEB:40:23:14 LEB:41:7:16 LEB:41:9:44 LEB:41:9:46
   LEB:41:11:26 LEB:41:15:28 LEB:42:17:36 LEB:42:23:17 LEB:44:8:37 LEB:44:15:34 LEB:44:19:41 LEB:44:24:7
