@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-28
+
 ### Added
 
 - Text search finds related word forms. End a word with `*` to match its start, as in `believ*`, or turn on **Forms** to also match endings such as -s, -ed, -ing and -eth, so `love` finds loves, loved and loving. Exact matching stays the default, and quoted phrases stay exact. ([#10](https://github.com/balain/scripture-searcher/issues/10), [`9f2d300`](https://github.com/balain/scripture-searcher/commit/9f2d30036451eb3d186ac28e5bf10a76f785c85f))
