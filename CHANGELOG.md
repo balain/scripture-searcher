@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Meaning search: under Text search results, a **Related in meaning** section lists verses on the same theme even when the words differ, and each verse's ☆ menu has **Similar passages**. It turns on once you build the optional index with `node build-meaning-index.js`. See [Meaning search](docs/meaning-search.md). ([#20](https://github.com/balain/scripture-searcher/pull/20), [`62a231d`](https://github.com/balain/scripture-searcher/commit/62a231d))
+
 ## [1.1.0] - 2026-12-28
 
 ### Added
