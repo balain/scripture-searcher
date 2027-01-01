@@ -7,8 +7,22 @@ Thanks for helping. This guide covers setting up, the project's conventions, and
 1. Install Node.js 22.16 or later. Earlier versions of `node:sqlite` lack full-text search (FTS5). There is nothing to `npm install`.
 2. Get a copy of the Bible database and put it at `data/bcv.db`, or point `BIBLE_DB_PATH` at it. The repository doesn't include it because it holds licensed texts. You need it to run the server, but not to run the tests.
 3. Start the server with `node server.js` and open <http://127.0.0.1:3000>.
+4. Turn on the secret scan that runs before each commit, as described in [Secret scanning](#secret-scanning).
 
 If your checkout is on a network share (SMB, NFS), timings are much slower than on a local disk because of file locking. Benchmark against a copy of the database on a local disk.
+
+### Secret scanning
+
+[Gitleaks](https://github.com/gitleaks/gitleaks) checks for keys, tokens and passwords in two places: a pre-commit hook on your machine and the [Gitleaks workflow](.github/workflows/gitleaks.yml) on GitHub.
+
+1. Install gitleaks 8.30.1 or later. On macOS, run `brew install gitleaks`. On other systems, put the binary from the [releases page](https://github.com/gitleaks/gitleaks/releases) on your `PATH`.
+2. In your clone, run `git config core.hooksPath .githooks`. Git doesn't turn on a repository's hooks by itself, so do this once per clone. It replaces any hooks you keep in `.git/hooks`.
+
+The hook scans staged changes and stops the commit if it finds a secret, or if gitleaks isn't installed. The workflow scans the full history on every pull request and every push to `main`, so it also catches commits made without the hook.
+
+If the scan finds a real secret, remove it from the staged files and commit again. If it was already pushed, revoke it first, because deleting it from a later commit doesn't remove it from the history. For a false positive, add a `gitleaks:allow` comment on that line and say why in the pull request.
+
+`.gitignore` excludes SQLite files (`*.sqlite`, `*.db` and their `-wal`, `-shm` and `-journal` companions) everywhere in the repository. Don't force-add them.
 
 ## Ground rules
 

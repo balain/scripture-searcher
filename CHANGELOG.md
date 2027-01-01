@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- Gitleaks scans for secrets in a pre-commit hook and in GitHub Actions on every pull request and push to `main`, and Git ignores SQLite files anywhere in the repository. See [Secret scanning](CONTRIBUTING.md#secret-scanning).
+
 ## [1.2.0] - 2026-12-29
 
 ### Added
